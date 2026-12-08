@@ -94,9 +94,13 @@ private:
     int findToneTargetIndex(const std::u32string& w) const;
 };
 
-// UTF-8 <-> UTF-32 helpers
+// UTF-8 <-> UTF-32 & Vietnamese Unicode case helpers
 std::string utf32ToUtf8(const std::u32string& s);
 std::u32string utf8ToUtf32(const std::string& s);
 bool hasVietnameseChars(const std::u32string& w);
+char32_t toLowerVnChar(char32_t ch);
+char32_t toUpperVnChar(char32_t ch);
+bool isLowerVnChar(char32_t ch);
+bool isUpperVnChar(char32_t ch);
 
 } // namespace vnwin

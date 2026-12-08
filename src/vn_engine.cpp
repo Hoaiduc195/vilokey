@@ -74,6 +74,28 @@ char32_t toLowerVn(char32_t ch) {
     return ch;
 }
 
+char32_t toUpperVn(char32_t ch) {
+    if (ch >= U'a' && ch <= U'z') return ch - 32;
+    if (ch == U'đ') return U'Đ';
+    VowelInfo vi = decodeVowel(ch);
+    if (vi.base >= 0 && !vi.upper) return kVowelUpperTable[vi.base][vi.tone];
+    return ch;
+}
+
+bool isLowerVn(char32_t ch) {
+    if (ch >= U'a' && ch <= U'z') return true;
+    if (ch == U'đ') return true;
+    VowelInfo vi = decodeVowel(ch);
+    return vi.base >= 0 && !vi.upper;
+}
+
+bool isUpperVn(char32_t ch) {
+    if (ch >= U'A' && ch <= U'Z') return true;
+    if (ch == U'Đ') return true;
+    VowelInfo vi = decodeVowel(ch);
+    return vi.base >= 0 && vi.upper;
+}
+
 bool isWordChar(char ch) {
     return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
 }
@@ -460,6 +482,18 @@ void appendUtf8(std::string& out, char32_t cp) {
 std::string rebuildCanonicalRaw(const std::u32string& word,
                                 InputMethod method,
                                 bool first_char_standalone_w) {
+    bool all_upper = !word.empty();
+    for (char32_t cp : word) {
+        if (isLowerVn(cp)) {
+            all_upper = false;
+            break;
+        }
+    }
+
+    auto modChar = [all_upper](char lower_c) -> char {
+        return all_upper ? static_cast<char>(std::toupper(static_cast<unsigned char>(lower_c))) : lower_c;
+    };
+
     std::string out;
     int saved_tone = 0;
     for (size_t i = 0; i < word.size(); ++i) {
@@ -473,7 +507,12 @@ std::string rebuildCanonicalRaw(const std::u32string& word,
             continue;
         }
         if (cp == U'Đ') {
-            out += (method == InputMethod::Telex) ? "Dd" : "D9";
+            if (method == InputMethod::Telex) {
+                out.push_back('D');
+                out.push_back(modChar('d'));
+            } else {
+                out += "D9";
+            }
             continue;
         }
         VowelInfo vi = decodeVowel(cp);
@@ -490,10 +529,10 @@ std::string rebuildCanonicalRaw(const std::u32string& word,
         out.push_back(p);
 
         if (method == InputMethod::Telex) {
-            if (vi.base == 1 || vi.base == 8 || vi.base == 10) out.push_back('w');
-            else if (vi.base == 2) out.push_back('a');
-            else if (vi.base == 4) out.push_back('e');
-            else if (vi.base == 7) out.push_back('o');
+            if (vi.base == 1 || vi.base == 8 || vi.base == 10) out.push_back(modChar('w'));
+            else if (vi.base == 2) out.push_back(modChar('a'));
+            else if (vi.base == 4) out.push_back(modChar('e'));
+            else if (vi.base == 7) out.push_back(modChar('o'));
         } else {
             if (vi.base == 1) out.push_back('8');
             else if (vi.base == 2 || vi.base == 4 || vi.base == 7) out.push_back('6');
@@ -503,7 +542,7 @@ std::string rebuildCanonicalRaw(const std::u32string& word,
     if (saved_tone != 0) {
         if (method == InputMethod::Telex) {
             constexpr char kToneKeys[6] = {'\0', 's', 'f', 'r', 'x', 'j'};
-            out.push_back(kToneKeys[saved_tone]);
+            out.push_back(modChar(kToneKeys[saved_tone]));
         } else {
             out.push_back(static_cast<char>('0' + saved_tone));
         }
@@ -512,6 +551,11 @@ std::string rebuildCanonicalRaw(const std::u32string& word,
 }
 
 } // namespace
+
+char32_t toLowerVnChar(char32_t ch) { return toLowerVn(ch); }
+char32_t toUpperVnChar(char32_t ch) { return toUpperVn(ch); }
+bool isLowerVnChar(char32_t ch) { return isLowerVn(ch); }
+bool isUpperVnChar(char32_t ch) { return isUpperVn(ch); }
 
 bool hasVietnameseChars(const std::u32string& w) {
     for (char32_t cp : w) {
@@ -1202,11 +1246,11 @@ EditResult VnEngine::processChar(char ch) {
 
     // CamelCase / mid-word uppercase transition (lower -> UPPER, e.g. "isA", "hasA", "noOp",
     // "toS", "useState", "isReady", "macOS", "iOS", "dBus", "WayBar"):
-    // Vietnamese words never transition from lowercase back to UPPERCASE mid-word.
-    if (cfg_.spell_check && cfg_.auto_restore && is_upper && !raw_.empty()) {
+    // Check displayed word_ for lowercase letters so ALL-CAPS words after Backspace ("TRƯ" + 'O') stay Vietnamese.
+    if (cfg_.spell_check && cfg_.auto_restore && is_upper && !word_.empty()) {
         bool has_prior_lower = false;
-        for (char rc : raw_) {
-            if (rc >= 'a' && rc <= 'z') {
+        for (char32_t wc : word_) {
+            if (isLowerVn(wc)) {
                 has_prior_lower = true;
                 break;
             }

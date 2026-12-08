@@ -236,6 +236,29 @@ void runRound4MillionKeystrokeFuzz() {
     }
 }
 
+// ============================================================================
+// ROUND 6: ALL-CAPS Backspace Raw Sync & Vietnamese Unicode Case Helpers
+// ============================================================================
+void runRound6AllCapsBackspaceAndCaseHelpers() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    // Previously, deleting accented char in ALL-CAPS rebuilt raw_ with lowercase 'w'/'d',
+    // falsely triggering CamelCase on the next UPPERCASE letter!
+    check(telex, "TRUWOWNGF\b\b\bOWNGF", "TRƯỜNG", "r6-allcaps-bs-truong");
+    check(telex, "DDUWOWCJ\bNGF", "ĐƯỜNG", "r6-allcaps-bs-duong");
+    check(telex, "DDUWOWCJ\b\bOWCJ", "ĐƯỢC", "r6-allcaps-bs-duoc");
+    check(telex, "TIEENGS\b\b\bEES", "TIẾ", "r6-allcaps-bs-tie");
+    check(telex, "TRUWOWNGF\b\b\bK", "TRUWK", "r6-allcaps-bs-eng-restore-preserves-caps");
+    check(telex, "DDI\bK", "ĐK", "r6-allcaps-abbrev-dk");
+    check(telex, "DDI\bF", "DDF", "r6-allcaps-bs-ddf");
+
+    // Verify full 72-vowel + Đ/đ Unicode case round-trip
+    VNWIN_REQUIRE(toUpperVnChar(U'đ') == U'Đ' && toLowerVnChar(U'Đ') == U'đ');
+    VNWIN_REQUIRE(toUpperVnChar(U'ự') == U'Ự' && toLowerVnChar(U'Ự') == U'ự');
+    VNWIN_REQUIRE(toUpperVnChar(U'ẫ') == U'Ẫ' && toLowerVnChar(U'Ẫ') == U'ẫ');
+    VNWIN_REQUIRE(isLowerVnChar(U'ệ') && isUpperVnChar(U'Ệ'));
+}
+
 } // namespace
 
 int main() {
@@ -243,6 +266,7 @@ int main() {
     runRound2LiteratureUrlsPathsAndMarkdown();
     runRound3TypoFixesBackspaceAndVniNumbers();
     runRound4MillionKeystrokeFuzz();
+    runRound6AllCapsBackspaceAndCaseHelpers();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";
