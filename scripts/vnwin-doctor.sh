@@ -26,8 +26,9 @@ else
 fi
 
 # 2. Check libvnwin.so
+PREFIX_ROOT="${VNWIN_PREFIX:-/usr}"
 addon_found=""
-for p in /usr/lib/fcitx5/libvnwin.so /usr/lib64/fcitx5/libvnwin.so /usr/local/lib/fcitx5/libvnwin.so; do
+for p in "${PREFIX_ROOT}/lib/fcitx5/libvnwin.so" "${PREFIX_ROOT}/lib64/fcitx5/libvnwin.so" /usr/lib/fcitx5/libvnwin.so /usr/lib64/fcitx5/libvnwin.so /usr/local/lib/fcitx5/libvnwin.so; do
     if [[ -f "$p" ]]; then
         addon_found="$p"
         break
@@ -40,20 +41,21 @@ else
 fi
 
 # 3. Check Fcitx5 addon & inputmethod descriptors
-if [[ -f /usr/share/fcitx5/addon/vnwin.conf && -f /usr/share/fcitx5/inputmethod/vnwin.conf ]]; then
+if [[ -f "${PREFIX_ROOT}/share/fcitx5/addon/vnwin.conf" && -f "${PREFIX_ROOT}/share/fcitx5/inputmethod/vnwin.conf" ]]; then
     pass "File cấu hình addon & inputmethod của VNWin đầy đủ"
 else
-    fail "Thiếu /usr/share/fcitx5/{addon,inputmethod}/vnwin.conf"
+    fail "Thiếu ${PREFIX_ROOT}/share/fcitx5/{addon,inputmethod}/vnwin.conf"
 fi
 
 # 4. Check icons (VN crimson + EN blue badges)
-if [[ -f /usr/share/icons/hicolor/scalable/apps/fcitx-vnwin.svg && \
-      -f /usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-vnwin.svg && \
-      -f /usr/share/icons/hicolor/scalable/apps/fcitx-vnwin-en.svg && \
-      -f /usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-vnwin-en.svg ]]; then
+icon_dir="${PREFIX_ROOT}/share/icons/hicolor/scalable/apps"
+if [[ -f "${icon_dir}/fcitx-vnwin.svg" && \
+      -f "${icon_dir}/org.fcitx.Fcitx5.fcitx-vnwin.svg" && \
+      -f "${icon_dir}/fcitx-vnwin-en.svg" && \
+      -f "${icon_dir}/org.fcitx.Fcitx5.fcitx-vnwin-en.svg" ]]; then
     pass "Bộ icon khay hệ thống (VN đỏ / EN xanh kiểu UniKey Windows) đã cài đặt"
 else
-    warn "Chưa đủ bộ icon fcitx-vnwin{,-en}.svg trong /usr/share/icons/hicolor/scalable/apps"
+    warn "Chưa đủ bộ icon fcitx-vnwin{,-en}.svg trong ${icon_dir}"
 fi
 
 # 5. Check Arch frontend modules (fcitx5-gtk / fcitx5-qt) if pacman exists
@@ -101,6 +103,82 @@ if [[ "${session_type}" == "wayland" ]]; then
         warn "Trên Wayland hiện đại, không nên ép GTK_IM_MODULE=fcitx toàn cục (dùng giao thức Wayland text-input gốc mượt hơn)"
     else
         pass "Cấu hình GTK trên Wayland chuẩn (sử dụng Wayland text-input protocol)"
+    fi
+
+    # Electron / Chromium Wayland IME flags check
+    cfg_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+    electron_ime_ok=0
+    for ef in "${cfg_home}/electron-flags.conf" "${cfg_home}/code-flags.conf" "${cfg_home}/chromium-flags.conf"; do
+        if [[ -f "${ef}" ]] && grep -qE -- '--enable-wayland-ime|--wayland-text-input-version' "${ef}"; then
+            electron_ime_ok=1
+            break
+        fi
+    done
+    if [[ "${electron_ime_ok}" -eq 1 ]]; then
+        pass "Đã cấu hình cờ Wayland IME cho ứng dụng Electron/VS Code/Chromium"
+    else
+        warn "Trên Wayland, nên thêm '--ozone-platform-hint=auto' và '--enable-wayland-ime' vào ~/.config/electron-flags.conf để gõ mượt trong VS Code / Discord"
+    fi
+fi
+
+# 8b. Desktop-specific checks (KDE Plasma 6 Wayland & Hyprland)
+cfg_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+desktop_lower="${XDG_CURRENT_DESKTOP:-}"
+desktop_lower="${desktop_lower,,}"
+
+if [[ "${desktop_lower}" == *"kde"* || -f "${cfg_home}/kwinrc" ]]; then
+    if [[ -f "${cfg_home}/kwinrc" ]] && grep -qi "fcitx5" "${cfg_home}/kwinrc"; then
+        pass "KDE Plasma (kwinrc): Đã chọn Virtual Keyboard = Fcitx 5"
+    elif [[ "${session_type}" == "wayland" && "${desktop_lower}" == *"kde"* ]]; then
+        warn "KDE Plasma Wayland: Nên vào System Settings -> Virtual Keyboard -> chọn 'Fcitx 5'"
+    fi
+fi
+
+if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" || -f "${cfg_home}/hypr/hyprland.conf" ]]; then
+    if { [[ -f "${cfg_home}/hypr/hyprland.conf" ]] && grep -q "fcitx5" "${cfg_home}/hypr/hyprland.conf"; } || \
+       [[ -f "${cfg_home}/autostart/org.fcitx.Fcitx5.desktop" ]]; then
+        pass "Hyprland: Đã cấu hình tự khởi động fcitx5 (exec-once / autostart)"
+    else
+        warn "Hyprland: Nên thêm 'exec-once = fcitx5 -d' vào ~/.config/hypr/hyprland.conf"
+    fi
+fi
+
+# 8c. User macro file syntax validation (~/.config/fcitx5/vnwin-macros.txt)
+macro_file="${cfg_home}/fcitx5/vnwin-macros.txt"
+if [[ -f "${macro_file}" ]]; then
+    valid_macros=0
+    bad_lines=""
+    line_no=0
+    while IFS= read -r raw_line || [[ -n "${raw_line}" ]]; do
+        ((line_no++)) || true
+        clean_line="${raw_line//$'\r'/}"
+        if [[ "${line_no}" -eq 1 ]]; then
+            clean_line="${clean_line#$'\xEF\xBB\xBF'}"
+        fi
+        trimmed="${clean_line#"${clean_line%%[![:space:]]*}"}"
+        if [[ -z "${trimmed}" || "${trimmed}" == \;* || "${trimmed}" == \#* ]]; then
+            continue
+        fi
+        if [[ "${trimmed}" =~ ^[^:=]+[[:space:]]*[:=][[:space:]]*.+$ ]]; then
+            ((valid_macros++)) || true
+        else
+            bad_lines="${bad_lines:+${bad_lines}, }${line_no}"
+        fi
+    done < "${macro_file}"
+    if [[ -z "${bad_lines}" ]]; then
+        pass "Bảng gõ tắt (${macro_file}): Hợp lệ (${valid_macros} mục)"
+    else
+        warn "Bảng gõ tắt (${macro_file}) có dòng sai cú pháp (thiếu ':' hoặc '='): dòng ${bad_lines}"
+    fi
+fi
+
+# 8d. Vietnamese font coverage check (fontconfig)
+if command -v fc-list >/dev/null 2>&1; then
+    vi_fonts="$(fc-list :lang=vi 2>/dev/null | wc -l || echo 0)"
+    if [[ "${vi_fonts}" -gt 0 ]]; then
+        pass "Font tiếng Việt (:lang=vi): Đã tìm thấy ${vi_fonts} font hỗ trợ đầy đủ dấu tiếng Việt"
+    else
+        warn "Chưa tìm thấy font hỗ trợ tiếng Việt đầy đủ -> Nên cài: sudo pacman -S noto-fonts ttf-dejavu"
     fi
 fi
 
