@@ -28,6 +28,39 @@ std::string toLowerAscii(std::string s) {
     return s;
 }
 
+bool wildcardMatch(std::string_view pat, std::string_view str) {
+    size_t p = 0, s = 0;
+    size_t star_idx = std::string_view::npos, match_idx = 0;
+    while (s < str.size()) {
+        if (p < pat.size() && (pat[p] == '?' || pat[p] == str[s])) {
+            ++p;
+            ++s;
+        } else if (p < pat.size() && pat[p] == '*') {
+            star_idx = p++;
+            match_idx = s;
+        } else if (star_idx != std::string_view::npos) {
+            p = star_idx + 1;
+            s = ++match_idx;
+        } else {
+            return false;
+        }
+    }
+    while (p < pat.size() && pat[p] == '*') ++p;
+    return p == pat.size();
+}
+
+bool isDefaultGameOrWineProcess(std::string_view prog) {
+    if (prog.size() >= 4 && prog.substr(prog.size() - 4) == ".exe") return true;
+    static constexpr std::string_view kGamePatterns[] = {
+        "steam_app_", "gamescope", "wine-preloader", "wine64-preloader",
+        "cs2", "dota2", "hl2_linux", "minecraft", "prismlauncher"
+    };
+    for (auto pat : kGamePatterns) {
+        if (prog.find(pat) != std::string_view::npos) return true;
+    }
+    return false;
+}
+
 bool isPureModifierKey(fcitx::KeySym sym) {
     switch (sym) {
         case FcitxKey_Shift_L:
@@ -132,9 +165,15 @@ bool VnWinEngine::isExcludedApp(fcitx::InputContext* ic) const {
     if (!ic) return false;
     std::string prog = toLowerAscii(ic->program());
     if (prog.empty()) return false;
+    if (*config_.bypassWineAndGames && isDefaultGameOrWineProcess(prog)) {
+        return true;
+    }
     for (const auto& ex : *config_.excludedApps) {
         if (ex.empty()) continue;
-        if (prog.find(toLowerAscii(ex)) != std::string::npos) {
+        std::string pat = toLowerAscii(ex);
+        if (pat.find('*') != std::string::npos || pat.find('?') != std::string::npos) {
+            if (wildcardMatch(pat, prog)) return true;
+        } else if (prog.find(pat) != std::string::npos) {
             return true;
         }
     }

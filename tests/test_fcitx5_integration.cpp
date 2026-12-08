@@ -363,6 +363,33 @@ int main() {
         VNWIN_REQUIRE(!pass_ev.filtered());
     }
 
-    std::cout << "All 9 live Fcitx5 runtime integration scenarios passed!\n";
+    // 10. Round 12: Steam Proton, Wine (.exe), Gamescope WASD Auto-Bypass & Wildcard ExcludedApps
+    {
+        // Default BypassWineAndGames == true protects WASD in Steam Proton & Wine games
+        MockAppInputContext proton_ic(ic_mgr, "steam_app_730", MockAppKind::GpuTerminal);
+        proton_ic.typeAscii(engine, entry, "wasd ddi");
+        VNWIN_REQUIRE(proton_ic.textUtf8() == "wasd ddi");
+
+        MockAppInputContext wine_ic(ic_mgr, "eldenring.exe", MockAppKind::GpuTerminal);
+        wine_ic.typeAscii(engine, entry, "wasd");
+        VNWIN_REQUIRE(wine_ic.textUtf8() == "wasd");
+
+        // Wildcard pattern in ExcludedApps ("*remmina*")
+        fcitx::RawConfig cfg;
+        cfg.setValueByPath("ExcludedApps/0", "*remmina*");
+        cfg.setValueByPath("BypassWineAndGames", "False");
+        engine.setConfig(cfg);
+
+        MockAppInputContext rdp_ic(ic_mgr, "org.remmina.Remmina", MockAppKind::WaylandNativeEditor);
+        rdp_ic.typeAscii(engine, entry, "tieengs");
+        VNWIN_REQUIRE(rdp_ic.textUtf8() == "tieengs");
+
+        // With BypassWineAndGames == False, Wine office apps ("WINWORD.EXE") CAN type Vietnamese!
+        MockAppInputContext word_wine_ic(ic_mgr, "WINWORD.EXE", MockAppKind::WaylandNativeEditor);
+        word_wine_ic.typeAscii(engine, entry, "tieengs Vieetj");
+        VNWIN_REQUIRE(word_wine_ic.textUtf8() == "tiếng Việt");
+    }
+
+    std::cout << "All 10 live Fcitx5 runtime integration scenarios passed!\n";
     return 0;
 }

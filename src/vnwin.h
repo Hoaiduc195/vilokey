@@ -81,10 +81,15 @@ FCITX_CONFIGURATION(
         _("FakeBackspace Commit Delay in ms (0 = instant, 5-15 = fix slow Wayland/Electron apps)"),
         0,
         fcitx::IntConstrain(0, 50)};
+    fcitx::Option<bool> bypassWineAndGames{
+        this,
+        "BypassWineAndGames",
+        _("Auto-Bypass Steam/Proton, Wine (.exe), and Gamescope (WASD Game Protection)"),
+        true};
     fcitx::Option<std::vector<std::string>> excludedApps{
         this,
         "ExcludedApps",
-        _("Excluded Applications (bypass Vietnamese)"),
+        _("Excluded Applications (substring or * wildcard, e.g. cs2, *craft*)"),
         {}};);
 
 class VnWinState : public fcitx::InputContextProperty {
