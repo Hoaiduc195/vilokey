@@ -16,6 +16,10 @@ if(BUILD_TESTS)
     add_executable(test_vn_engine tests/test_vn_engine.cpp)
     target_link_libraries(test_vn_engine PRIVATE vn_engine)
     add_test(NAME test_vn_engine COMMAND test_vn_engine)
+
+    add_executable(test_vn_syllables_exhaustive tests/test_vn_syllables_exhaustive.cpp)
+    target_link_libraries(test_vn_syllables_exhaustive PRIVATE vn_engine)
+    add_test(NAME test_vn_syllables_exhaustive COMMAND test_vn_syllables_exhaustive)
 endif()
 
 if(BUILD_FCITX5_ADDON)

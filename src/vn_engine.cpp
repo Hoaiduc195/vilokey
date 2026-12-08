@@ -205,6 +205,9 @@ bool isValidCompleteRhyme(const std::u32string& onset,
             return codaInList(coda, {U"c", U"m", U"n", U"ng", U"p", U"t"});
         }
         if (nuc == U"oe") {
+            if (!codaInList(onset, {U"", U"h", U"kh", U"l", U"ng", U"nh", U"t", U"th", U"x"})) {
+                return false;
+            }
             return codaInList(coda, {U"", U"m", U"n", U"t"});
         }
         if (nuc == U"oo") {
@@ -223,6 +226,10 @@ bool isValidCompleteRhyme(const std::u32string& onset,
     }
 
     if (nuc.size() == 3) {
+        if (nuc == U"oeo" &&
+            !codaInList(onset, {U"", U"h", U"kh", U"l", U"ng", U"nh", U"t", U"th", U"x"})) {
+            return false;
+        }
         static const std::array<std::u32string_view, 12> kOpen3 = {
             U"iêu", U"yêu", U"oai", U"oao", U"oay", U"oeo",
             U"uây", U"uôi", U"uya", U"uyu", U"ươi", U"ươu"
@@ -243,8 +250,17 @@ bool isValidCompleteRhyme(const std::u32string& onset,
 // by adding future modifiers (circumflex/horn/breve) or trailing vowels/codas.
 bool isValidInProgressRhyme(const std::u32string& onset,
                             const std::u32string& nuc,
-                            const std::u32string& coda) {
+                            const std::u32string& coda,
+                            int current_tone) {
     if (isValidCompleteRhyme(onset, nuc, coda)) return true;
+
+    // Multi-letter coda prefixes ('c' on the way to 'ch', e.g. "khuếch", "nguệch";
+    // 'n' on the way to 'ng'/'nh', e.g. "xoòng")
+    if (coda == U"c" && isValidCompleteRhyme(onset, nuc, U"ch")) return true;
+    if (coda == U"n" && (isValidCompleteRhyme(onset, nuc, U"ng") ||
+                         isValidCompleteRhyme(onset, nuc, U"nh"))) {
+        return true;
+    }
 
     // Open incomplete prefixes of valid rhymes (before coda or final semivowel is typed)
     if (coda.empty()) {
@@ -271,12 +287,15 @@ bool isValidInProgressRhyme(const std::u32string& onset,
         return false;
     };
 
-    if (nuc == U"ie") return tryUpgraded(U"iê");
-    if (nuc == U"ye") return tryUpgraded(U"yê");
+    // Plain "ie", "ye", "ue" only act as prefixes for "iê", "yê", "uê" before a tone is placed on the first vowel;
+    // if a tone was already placed before 'e' (e.g. "use", "user", "pure", "sure", "hire", "tire", "rise", "wise"),
+    // it is an English word rather than Vietnamese.
+    if (nuc == U"ie") return current_tone == 0 && tryUpgraded(U"iê");
+    if (nuc == U"ye") return current_tone == 0 && tryUpgraded(U"yê");
     if (nuc == U"uo") return tryUpgraded(U"uô") || tryUpgraded(U"ươ");
     if (nuc == U"ưo" || nuc == U"uơ") return tryUpgraded(U"ươ");
     if (nuc == U"ua") return tryUpgraded(U"uâ") || tryUpgraded(U"ưa");
-    if (nuc == U"ue") return tryUpgraded(U"uê");
+    if (nuc == U"ue") return current_tone == 0 && tryUpgraded(U"uê");
     if (nuc == U"oa") return tryUpgraded(U"oă");
     if (nuc == U"uye") return tryUpgraded(U"uyê");
     if (nuc == U"uay") return tryUpgraded(U"uây");
@@ -643,7 +662,7 @@ bool VnEngine::canRemainVietnameseInProgress(const std::u32string& w) const {
         return false;
     }
 
-    if (!isValidInProgressRhyme(ps.onset, ps.toneless_nucleus, ps.coda)) {
+    if (!isValidInProgressRhyme(ps.onset, ps.toneless_nucleus, ps.coda, ps.tone)) {
         return false;
     }
 
@@ -851,6 +870,12 @@ bool VnEngine::tryApplyCircumflex(char32_t target, bool consecutive_same_key) {
             if (!consecutive_same_key) return false;
             word_[i] = encodeVowel(plain_base, vi.tone, vi.upper);
             return false; // Undo: caller appends literal key
+        }
+
+        // In Telex (target != 0), 'a' only circumflexes plain 'a' (not 'ă', preserving "away", "awake", "aware")
+        // and 'o' only circumflexes plain 'o' (not 'ơ', preserving "coworker").
+        if (target != 0 && vi.base != plain_base) {
+            continue;
         }
 
         word_[i] = encodeVowel(circum_base, vi.tone, vi.upper);
@@ -1260,6 +1285,10 @@ EditResult VnEngine::processChar(char ch) {
         // Deliberate double-key escape: revert transformation, append literal key, and lock further transforms
         word_.push_back(static_cast<char32_t>(ch));
         raw_.push_back(ch);
+        if (cfg_.spell_check && cfg_.auto_restore &&
+            hasVietnameseChars(word_) && !canRemainVietnameseInProgress(word_)) {
+            word_ = utf8ToUtf32(raw_);
+        }
         escape_locked_ = true;
         return makeDiffResult(old_word, word_);
     }
