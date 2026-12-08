@@ -4,12 +4,16 @@
 #include <fcitx-utils/event.h>
 #include <fcitx-utils/key.h>
 #include <fcitx-utils/keysym.h>
+#include <fcitx/action.h>
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputmethodentry.h>
 #include <fcitx/instance.h>
+#include <fcitx/statusarea.h>
 #include <fcitx/surroundingtext.h>
+#include <fcitx/userinterfacemanager.h>
 
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -390,6 +394,85 @@ int main() {
         VNWIN_REQUIRE(word_wine_ic.textUtf8() == "tiếng Việt");
     }
 
-    std::cout << "All 10 live Fcitx5 runtime integration scenarios passed!\n";
+    // 11. Round 27-28: DefaultEnglishApps, Per-Window VN/EN SubMode Toggle & Red/Blue Tray Icons
+    {
+        fcitx::RawConfig cfg;
+        cfg.setValueByPath("DefaultEnglishApps/0", "kitty");
+        cfg.setValueByPath("ToggleVnEnKeys/0", "Alt+v");
+        cfg.setValueByPath("InputMethod", "Telex");
+        engine.setConfig(cfg);
+
+        // New kitty window starts automatically in EN sub-mode (blue EN icon)
+        MockAppInputContext kitty_ic(ic_mgr, "kitty", MockAppKind::GpuTerminal);
+        VNWIN_REQUIRE(engine.subModeLabelImpl(entry, kitty_ic) == "EN");
+        VNWIN_REQUIRE(engine.subModeIconImpl(entry, kitty_ic) == "fcitx-vnwin-en");
+        kitty_ic.typeAscii(engine, entry, "tieengs ");
+        VNWIN_REQUIRE(kitty_ic.textUtf8() == "tieengs ");
+
+        // Press Alt+v -> switches kitty window to VN sub-mode (red VN icon)!
+        fcitx::Key alt_v(FcitxKey_v, fcitx::KeyStates{fcitx::KeyState::Alt});
+        kitty_ic.sendKey(engine, entry, alt_v, false);
+        VNWIN_REQUIRE(engine.subModeLabelImpl(entry, kitty_ic) == "VN");
+        VNWIN_REQUIRE(engine.subModeIconImpl(entry, kitty_ic) == "fcitx-vnwin");
+        kitty_ic.typeAscii(engine, entry, "tieengs");
+        VNWIN_REQUIRE(kitty_ic.textUtf8() == "tieengs tiếng");
+    }
+
+    // 12. Round 29: System Tray StatusArea Quick-Toggle Menu Actions
+    {
+        MockAppInputContext app_ic(ic_mgr, "gedit", MockAppKind::WaylandNativeEditor);
+        fcitx::InputContextEvent act_ev(&app_ic, fcitx::EventType::InputContextInputMethodActivated);
+        engine.activate(entry, act_ev);
+
+        auto actions = app_ic.statusArea().actions(fcitx::StatusGroup::InputMethod);
+        VNWIN_REQUIRE(!actions.empty());
+
+        auto* ui = &instance.userInterfaceManager();
+        auto* act_method = ui->lookupAction("vnwin-toggle-method");
+        auto* act_submode = ui->lookupAction("vnwin-toggle-vn-en");
+        VNWIN_REQUIRE(act_method != nullptr && act_submode != nullptr);
+
+        // Click tray action to switch Telex -> VNI
+        act_method->activate(&app_ic);
+        app_ic.typeAscii(engine, entry, "Vie6t5 ");
+        VNWIN_REQUIRE(app_ic.textUtf8() == "Việt ");
+
+        // Click tray action to switch VNI -> Telex
+        act_method->activate(&app_ic);
+        app_ic.typeAscii(engine, entry, "Nam ");
+        VNWIN_REQUIRE(app_ic.textUtf8() == "Việt Nam ");
+
+        // Click tray action to temporarily bypass to EN, then back to VN
+        act_submode->activate(&app_ic);
+        VNWIN_REQUIRE(engine.subModeLabelImpl(entry, app_ic) == "EN");
+        act_submode->activate(&app_ic);
+        VNWIN_REQUIRE(engine.subModeLabelImpl(entry, app_ic) == "VN");
+    }
+
+    // 13. Round 26 + 29: Disk Windows ukmacro.txt File Loading + Tray Macro Toggle
+    {
+        const char* macro_path = "/tmp/test_vnwin_ukmacro.txt";
+        {
+            std::ofstream ofs(macro_path, std::ios::binary);
+            ofs << "\xEF\xBB\xBF;DO NOT DELETE THIS LINE***fv=1***\r\n"
+                << "archvn:Arch Linux Tiếng Việt\r\n";
+        }
+        fcitx::RawConfig cfg;
+        cfg.setValueByPath("MacroFilePath", macro_path);
+        cfg.setValueByPath("EnableMacro", "False");
+        engine.setConfig(cfg);
+
+        MockAppInputContext doc_ic(ic_mgr, "libreoffice", MockAppKind::WaylandNativeEditor);
+        // EnableMacro is False initially -> toggle it ON via tray menu action!
+        auto* act_macro = instance.userInterfaceManager().lookupAction("vnwin-toggle-macro");
+        VNWIN_REQUIRE(act_macro != nullptr);
+        act_macro->activate(&doc_ic);
+
+        doc_ic.typeAscii(engine, entry, "archvn ");
+        VNWIN_REQUIRE(doc_ic.textUtf8() == "Arch Linux Tiếng Việt ");
+        act_macro->activate(&doc_ic); // turn back off
+    }
+
+    std::cout << "All 13 live Fcitx5 runtime integration scenarios passed!\n";
     return 0;
 }
