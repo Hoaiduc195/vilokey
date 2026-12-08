@@ -1551,13 +1551,21 @@ EditResult VnEngine::processChar(char ch) {
     // "toS", "useState", "isReady", "macOS", "iOS", "dBus", "WayBar"):
     // Check displayed word_ for lowercase letters so ALL-CAPS words after Backspace ("TRƯ" + 'O') stay Vietnamese.
     if (cfg_.spell_check && cfg_.auto_restore && is_upper && !word_.empty()) {
-        bool has_prior_lower = false;
+        bool has_word_lower = false;
         for (char32_t wc : word_) {
             if (isLowerVn(wc)) {
-                has_prior_lower = true;
+                has_word_lower = true;
                 break;
             }
         }
+        bool has_raw_lower = false;
+        for (char rc : raw_) {
+            if (rc >= 'a' && rc <= 'z') {
+                has_raw_lower = true;
+                break;
+            }
+        }
+        bool has_prior_lower = has_word_lower && has_raw_lower;
         if (has_prior_lower) {
             raw_.push_back(ch);
             escape_locked_ = true;
@@ -1603,7 +1611,26 @@ EditResult VnEngine::processChar(char ch) {
         return {};
     }
 
-    // Quick Start Consonant: f->ph, j->gi, w->qu at index 0
+    bool consecutive_same_key = !raw_.empty() &&
+        static_cast<char>(std::tolower(static_cast<unsigned char>(raw_.back()))) == low;
+
+    // Quick Start Consonant: f->ph, j->gi, w->qu at index 0 (with ff->f, jj->j, ww->w escape & ALL-CAPS promotion!)
+    if (cfg_.quick_start_consonant && quick_consonant_used_ && raw_.size() == 1 && word_.size() == 2) {
+        char r0_low = static_cast<char>(std::tolower(static_cast<unsigned char>(raw_[0])));
+        if ((r0_low == 'f' || r0_low == 'j' || r0_low == 'w') && low == r0_low) {
+            // Double-key escape: "ff" -> "f", "FF" -> "F", "jj" -> "j", "ww" -> "w"
+            word_.clear();
+            word_.push_back(static_cast<char32_t>(raw_[0]));
+            raw_.push_back(ch);
+            quick_consonant_used_ = false;
+            escape_locked_ = true;
+            return makeDiffResult(old_word, word_);
+        }
+        // ALL-CAPS promotion: "F" -> "Ph", then 'A' (uppercase) -> promote "Ph" to "PH" ("FAIR" -> "PHẢI")
+        if (raw_[0] >= 'A' && raw_[0] <= 'Z' && is_upper) {
+            word_[1] = toUpperVn(word_[1]);
+        }
+    }
     if (tryQuickStartConsonant(ch)) {
         raw_.push_back(ch);
         return makeDiffResult(old_word, word_);
@@ -1614,6 +1641,39 @@ EditResult VnEngine::processChar(char ch) {
         (raw_[0] == 'j' || raw_[0] == 'J') && low == 'i' && word_.size() == 2) {
         raw_.push_back(ch);
         return makeDiffResult(old_word, word_);
+    }
+
+    // Quick Telex triple-key undo: ccc->cc, ggg->gg, kkk->kk, nnn->nn, ppp->pp, qqq->qq, ttt->tt, uuu->uu
+    if (cfg_.quick_telex && cfg_.method == InputMethod::Telex && consecutive_same_key && raw_.size() >= 2) {
+        char prev2_low = static_cast<char>(std::tolower(static_cast<unsigned char>(raw_[raw_.size() - 2])));
+        if (prev2_low == low) {
+            if (raw_.size() == 2 && word_.size() == 2 &&
+                (low == 'c' || low == 'g' || low == 'k' || low == 'n' || low == 'p' || low == 'q' || low == 't')) {
+                word_ = utf8ToUtf32(raw_);
+                raw_.push_back(ch);
+                quick_consonant_used_ = false;
+                escape_locked_ = true;
+                return makeDiffResult(old_word, word_);
+            }
+            if ((low == 'n' || low == 'c') && word_.size() >= 3 &&
+                ((low == 'n' && toLowerVn(word_.back()) == U'g' && toLowerVn(word_[word_.size() - 2]) == U'n') ||
+                 (low == 'c' && toLowerVn(word_.back()) == U'h' && toLowerVn(word_[word_.size() - 2]) == U'c'))) {
+                word_.pop_back();
+                word_.push_back(static_cast<char32_t>(raw_.back()));
+                raw_.push_back(ch);
+                quick_consonant_used_ = false;
+                escape_locked_ = true;
+                return makeDiffResult(old_word, word_);
+            }
+            if (low == 'u' && !word_.empty() && decodeVowel(word_.back()).base == 10) {
+                VowelInfo vi = decodeVowel(word_.back());
+                word_.back() = encodeVowel(9, vi.tone, vi.upper);
+                word_.push_back(static_cast<char32_t>(ch));
+                raw_.push_back(ch);
+                escape_locked_ = true;
+                return makeDiffResult(old_word, word_);
+            }
+        }
     }
 
     // Quick Telex: cc->ch, gg->gi, kk->kh, nn->ng, pp->ph, qq->qu, tt->th, uu->ư
@@ -1633,9 +1693,6 @@ EditResult VnEngine::processChar(char ch) {
         word_ = saved_qe;
         quick_consonant_used_ = saved_qflag;
     }
-
-    bool consecutive_same_key = !raw_.empty() &&
-        static_cast<char>(std::tolower(static_cast<unsigned char>(raw_.back()))) == low;
 
     // Special undo for standalone 'w'/'W' ("ww" -> "w", "WW" -> "W", "Ww" -> "W", "tww" -> "tw")
     if (cfg_.method == InputMethod::Telex && low == 'w' && consecutive_same_key && !word_.empty()) {

@@ -435,6 +435,41 @@ void runRound11CliFlagsVsVietnameseHyphens() {
     check(telex, "-DDi hocj nhes! - DDuwowcj thooi!", "-Đi học nhé! - Được thôi!", "r11-vn-dialogue-dash");
 }
 
+// ============================================================================
+// ROUND 16: ALL-CAPS QuickStartConsonant Promotion & Quick-Typing Undo Escapes
+// ============================================================================
+void runRound16QuickConsonantCapsAndUndo() {
+    EngineConfig qsc_cfg;
+    qsc_cfg.quick_start_consonant = true;
+    VnEngine qsc(qsc_cfg);
+
+    // ALL-CAPS vs TitleCase on single-key 2-letter expansions (F->PH/Ph, J->GI/Gi, W->QU/Qu)
+    check(qsc, "FAIR ", "PHẢI ", "r16-qsc-FAIR-allcaps");
+    check(qsc, "Fair ", "Phải ", "r16-qsc-Fair-title");
+    check(qsc, "JAS ", "GIÁ ", "r16-qsc-JAS-allcaps");
+    check(qsc, "Jas ", "Giá ", "r16-qsc-Jas-title");
+    check(qsc, "WAS ", "QUÁ ", "r16-qsc-WAS-allcaps");
+    check(qsc, "Was ", "Quá ", "r16-qsc-Was-title");
+    check(qsc, "JIF ", "GÌ ", "r16-qsc-JIF-allcaps");
+
+    // Double-key escape for QuickStartConsonant: ff->f, FF->F, jj->j, ww->w
+    check(qsc, "ff ", "f ", "r16-qsc-undo-ff");
+    check(qsc, "FF ", "F ", "r16-qsc-undo-FF");
+    check(qsc, "jj ", "j ", "r16-qsc-undo-jj");
+    check(qsc, "ww ", "w ", "r16-qsc-undo-ww");
+
+    // Triple-key escape for QuickTelex: ccc->cc, kkk->kk, ttt->tt, uuu->uu, hannn->hann
+    EngineConfig qt_cfg;
+    qt_cfg.quick_telex = true;
+    VnEngine qt(qt_cfg);
+    check(qt, "ccc ", "cc ", "r16-qt-undo-ccc");
+    check(qt, "kkk ", "kk ", "r16-qt-undo-kkk");
+    check(qt, "ttt ", "tt ", "r16-qt-undo-ttt");
+    check(qt, "tuuu ", "tuu ", "r16-qt-undo-uuu");
+    check(qt, "hannn ", "hann ", "r16-qt-undo-coda-nnn");
+    check(qt, "saccc ", "sacc ", "r16-qt-undo-coda-ccc");
+}
+
 } // namespace
 
 int main() {
@@ -448,6 +483,7 @@ int main() {
     runRound9ManualWordRestore();
     runRound10MarkdownBackticksAndCodeCalls();
     runRound11CliFlagsVsVietnameseHyphens();
+    runRound16QuickConsonantCapsAndUndo();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";
