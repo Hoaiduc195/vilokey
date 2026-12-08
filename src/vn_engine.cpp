@@ -127,7 +127,7 @@ bool isFrontVowelBase(int base) {
 }
 
 bool isStopCoda(const std::u32string& coda) {
-    return coda == U"c" || coda == U"ch" || coda == U"p" || coda == U"t";
+    return coda == U"c" || coda == U"ch" || coda == U"k" || coda == U"p" || coda == U"t";
 }
 
 bool isValidOnset(const std::u32string& onset) {
@@ -152,8 +152,8 @@ bool isOnsetPrefix(const std::u32string& s) {
 
 bool isValidCoda(const std::u32string& coda) {
     if (coda.empty()) return true;
-    static constexpr std::array<std::u32string_view, 8> kValidCodas = {
-        U"c", U"ch", U"m", U"n", U"ng", U"nh", U"p", U"t"
+    static constexpr std::array<std::u32string_view, 9> kValidCodas = {
+        U"c", U"ch", U"k", U"m", U"n", U"ng", U"nh", U"p", U"t"
     };
     return std::find(kValidCodas.begin(), kValidCodas.end(), coda) != kValidCodas.end();
 }
@@ -177,8 +177,11 @@ bool isValidCompleteRhyme(const std::u32string& onset,
             case U'a':
                 return codaInList(coda, {U"", U"c", U"ch", U"m", U"n", U"ng", U"nh", U"p", U"t"});
             case U'ă':
+                if (coda.empty()) return onset.empty(); // standalone alphabet letter 'ă'
+                // Includes '-k' for Vietnamese Central Highlands proper nouns ("Đắk Lắk", "Đăk Nông", "Pắk Bó")
+                return codaInList(coda, {U"c", U"k", U"m", U"n", U"ng", U"p", U"t"});
             case U'â':
-                if (coda.empty()) return onset.empty(); // standalone alphabet letter 'ă', 'â'
+                if (coda.empty()) return onset.empty(); // standalone alphabet letter 'â'
                 return codaInList(coda, {U"c", U"m", U"n", U"ng", U"p", U"t"});
             case U'e':
                 return codaInList(coda, {U"", U"c", U"m", U"n", U"ng", U"p", U"t"});
@@ -329,7 +332,9 @@ bool isValidInProgressRhyme(const std::u32string& onset,
     return false;
 }
 
-bool checkOrthographicOnsetVowel(const std::u32string& onset, int first_nucleus_base) {
+bool checkOrthographicOnsetVowel(const std::u32string& onset,
+                                 int first_nucleus_base,
+                                 bool initial_upper) {
     if (first_nucleus_base < 0) return true;
     bool front = isFrontVowelBase(first_nucleus_base);
     if (onset == U"c") {
@@ -337,8 +342,9 @@ bool checkOrthographicOnsetVowel(const std::u32string& onset, int first_nucleus_
         return !front;
     }
     if (onset == U"k") {
-        // 'k' only precedes e, ê, i, y
-        return front;
+        // 'k' precedes e, ê, i, y in common words, and also back vowels in capitalized Vietnamese
+        // proper nouns ("Bắc Kạn", "Kông Chro", "Kơ-tu")
+        return front || initial_upper;
     }
     if (onset == U"gh" || onset == U"ngh") {
         // 'gh' and 'ngh' only precede e, ê, i
@@ -722,7 +728,8 @@ bool VnEngine::isCompleteVietnameseSyllable(const std::u32string& w) const {
     if (ps.is_onset_only || ps.is_bare_qu) return false;
     if (ps.glide_has_stray_tone) return false;
 
-    if (!checkOrthographicOnsetVowel(ps.onset, ps.first_nucleus_base)) {
+    bool initial_upper = !w.empty() && isUpperVn(w[0]);
+    if (!checkOrthographicOnsetVowel(ps.onset, ps.first_nucleus_base, initial_upper)) {
         return false;
     }
 
@@ -730,9 +737,12 @@ bool VnEngine::isCompleteVietnameseSyllable(const std::u32string& w) const {
         return false;
     }
 
-    // Stop codas (-c, -ch, -p, -t) strictly require sắc (1) or nặng (5) when complete!
+    // Stop codas (-c, -ch, -k, -p, -t) strictly require sắc (1) or nặng (5) when complete,
+    // except Central Highlands "Đăk" ("Đăk Nông", "Đăk Glei") starting with 'đ' + "ăk"!
     if (isStopCoda(ps.coda) && ps.tone != 1 && ps.tone != 5) {
-        return false;
+        if (!(ps.onset == U"đ" && ps.toneless_nucleus == U"ă" && ps.coda == U"k" && ps.tone == 0)) {
+            return false;
+        }
     }
 
     return true;
@@ -743,7 +753,8 @@ bool VnEngine::canRemainVietnameseInProgress(const std::u32string& w) const {
     if (!ps.structurally_parsed) return false;
     if (ps.is_d_abbreviation || ps.is_onset_only || ps.is_bare_qu) return true;
 
-    if (!checkOrthographicOnsetVowel(ps.onset, ps.first_nucleus_base)) {
+    bool initial_upper = !w.empty() && isUpperVn(w[0]);
+    if (!checkOrthographicOnsetVowel(ps.onset, ps.first_nucleus_base, initial_upper)) {
         return false;
     }
 

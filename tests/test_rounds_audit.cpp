@@ -470,6 +470,27 @@ void runRound16QuickConsonantCapsAndUndo() {
     check(qt, "saccc ", "sacc ", "r16-qt-undo-coda-ccc");
 }
 
+// ============================================================================
+// ROUND 17: Vietnamese Provinces & Ethnic Proper Nouns ("Đắk Lắk", "Bắc Kạn")
+// ============================================================================
+void runRound17VietnameseProvincesAndEthnicNames() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    check(telex, "DDawks Lawks ", "Đắk Lắk ", "r17-dak-lak");
+    check(telex, "DDAWKS LAWKS ", "ĐẮK LẮK ", "r17-dak-lak-allcaps");
+    check(telex, "DDawk Noong ", "Đăk Nông ", "r17-dak-nong-toneless");
+    check(telex, "DDawks Noong ", "Đắk Nông ", "r17-dak-nong-toned");
+    check(telex, "Pawks Bos ", "Pắk Bó ", "r17-pak-bo");
+    check(telex, "Bawcs Kanj ", "Bắc Kạn ", "r17-bac-kan");
+    check(telex, "BAWCS KANJ ", "BẮC KẠN ", "r17-bac-kan-allcaps");
+    check(telex, "Koong Chro ", "Kông Chro ", "r17-kong-chro");
+    check(telex, "Kow-tu ", "Kơ-tu ", "r17-ko-tu");
+
+    // Ensure English '-k' words ("hawk ", "book", "work", "task", "karma", "koala") STILL auto-restore!
+    check(telex, "hawk ", "hawk ", "r17-eng-hawk-restore");
+    check(telex, "book work week task karma koala", "book work week task karma koala", "r17-eng-k-words");
+}
+
 } // namespace
 
 int main() {
@@ -484,6 +505,7 @@ int main() {
     runRound10MarkdownBackticksAndCodeCalls();
     runRound11CliFlagsVsVietnameseHyphens();
     runRound16QuickConsonantCapsAndUndo();
+    runRound17VietnameseProvincesAndEthnicNames();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";
