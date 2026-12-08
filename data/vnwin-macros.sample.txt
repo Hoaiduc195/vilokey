@@ -1,0 +1,17 @@
+; DO NOT DELETE THIS LINE*** version=1 ***
+; Sample UniKey / EVKey compatible Smart-Case macro table for fcitx5-vnwin
+; Import via: vnwin-ctl macro import /usr/share/doc/fcitx5-vnwin/vnwin-macros.sample.txt
+; Smart-Case automatically matches your casing:
+;   vn -> Việt Nam | VN -> VIỆT NAM
+;   ko -> không    | Ko -> Không    | KO -> KHÔNG
+
+vn:Việt Nam
+hn:Hà Nội
+tphcm:Thành phố Hồ Chí Minh
+dn:Đà Nẵng
+chxhcnvn:Cộng hòa Xã hội Chủ nghĩa Việt Nam
+ko:không
+dc:được
+mn:mọi người
+ntn:như thế nào
+bt:bình thường

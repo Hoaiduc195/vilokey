@@ -31,10 +31,17 @@ FCITX_DIR="${CONFIG_HOME}/fcitx5"
 CONF_FILE="${FCITX_DIR}/conf/vnwin.conf"
 MACRO_FILE="${FCITX_DIR}/vnwin-macros.txt"
 
+notify_waybar() {
+    if command -v pkill >/dev/null 2>&1; then
+        pkill -RTMIN+8 waybar >/dev/null 2>&1 || true
+    fi
+}
+
 reload_fcitx_if_running() {
     if command -v fcitx5-remote >/dev/null 2>&1 && pgrep -x fcitx5 >/dev/null 2>&1; then
         fcitx5-remote -r >/dev/null 2>&1 || true
     fi
+    notify_waybar
 }
 
 set_conf_kv() {
@@ -112,12 +119,15 @@ case "${cmd}" in
         else
             fcitx5-remote -s vnwin
         fi
+        notify_waybar
         ;;
     vn|vi)
         fcitx5-remote -s vnwin
+        notify_waybar
         ;;
     en|us)
         fcitx5-remote -s keyboard-us
+        notify_waybar
         ;;
     method)
         sub="${2:-status}"

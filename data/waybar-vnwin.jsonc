@@ -1,0 +1,15 @@
+// Add "custom/vnwin" to your Waybar modules-right in ~/.config/waybar/config.jsonc
+// and include this snippet (installed at /usr/share/doc/fcitx5-vnwin/waybar-vnwin.jsonc):
+{
+    "custom/vnwin": {
+        "exec": "vnwin-ctl waybar",
+        "return-type": "json",
+        "interval": 2,
+        "signal": 8,
+        "format": "{}",
+        "tooltip": true,
+        "on-click": "vnwin-ctl toggle",
+        "on-click-right": "vnwin-ctl method toggle",
+        "on-click-middle": "fcitx5-configtool"
+    }
+}

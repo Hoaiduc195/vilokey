@@ -98,4 +98,10 @@ if(BUILD_FCITX5_ADDON)
     install(PROGRAMS scripts/vnwin-doctor.sh
             RENAME "vnwin-doctor"
             DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
+    install(FILES
+            data/waybar-vnwin.jsonc
+            data/waybar-vnwin.css
+            data/vnwin-macros.sample.txt
+            DESTINATION "${CMAKE_INSTALL_DOCDIR}")
 endif()

@@ -1,0 +1,41 @@
+/* Windows UniKey-style Red VN / Blue EN pill badge for Waybar
+ * Import in ~/.config/waybar/style.css:
+ *   @import "/usr/share/doc/fcitx5-vnwin/waybar-vnwin.css";
+ */
+
+#custom-vnwin {
+    padding: 0 9px;
+    margin: 4px 3px;
+    border-radius: 5px;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    color: #ffffff;
+    background-color: #455a64;
+    transition: background-color 120ms ease-in-out, color 120ms ease-in-out;
+}
+
+#custom-vnwin.vn {
+    background-color: #d32f2f;
+    color: #ffffff;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+}
+
+#custom-vnwin.vn:hover {
+    background-color: #e53935;
+}
+
+#custom-vnwin.en {
+    background-color: #1976d2;
+    color: #ffffff;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+}
+
+#custom-vnwin.en:hover {
+    background-color: #1e88e5;
+}
+
+#custom-vnwin.off {
+    background-color: #455a64;
+    color: #cfd8dc;
+}
