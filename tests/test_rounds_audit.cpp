@@ -522,6 +522,27 @@ void runRound18SplitCircumflexAndQuGiPermutations() {
     check(vni, "khuyu3 ", "khuỷu ", "r18-vni-khuyu");
 }
 
+// ============================================================================
+// ROUND 19: Vietnamese Currency ("500đ", "10.000đ") vs Hex ("0x500dd") & Git Hashes
+// ============================================================================
+void runRound19VietnameseCurrencyVsHexAndHashes() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+    VnEngine vni({InputMethod::Vni, true, true, true, true, true, false});
+
+    check(telex, "Gias 500dd, 10.000dd, 1.500.000dd, 25,000DD!",
+          "Giá 500đ, 10.000đ, 1.500.000đ, 25,000Đ!", "r19-currency-telex");
+    check(vni, "Gia1 500d9, 150.000d9!", "Giá 500đ, 150.000đ!", "r19-currency-vni");
+
+    // Triple 'd' / double '9' escapes back to raw
+    check(telex, "500ddd ", "500dd ", "r19-currency-telex-escape");
+    check(vni, "500d99 ", "500d9 ", "r19-currency-vni-escape");
+
+    // Hex numbers and git commit hashes / UUIDs are never mangled!
+    check(telex, "0x500dd 0X500DD 500dd1f 78aa7d53 deadbeef",
+          "0x500dd 0X500DD 500dd1f 78aa7d53 deadbeef", "r19-hex-and-git-hashes");
+    check(vni, "0x500d9 500d9a", "0x500d9 500d9a", "r19-vni-hex-and-hashes");
+}
+
 } // namespace
 
 int main() {
@@ -538,6 +559,7 @@ int main() {
     runRound16QuickConsonantCapsAndUndo();
     runRound17VietnameseProvincesAndEthnicNames();
     runRound18SplitCircumflexAndQuGiPermutations();
+    runRound19VietnameseCurrencyVsHexAndHashes();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

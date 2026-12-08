@@ -130,6 +130,16 @@ bool isStopCoda(const std::u32string& coda) {
     return coda == U"c" || coda == U"ch" || coda == U"k" || coda == U"p" || coda == U"t";
 }
 
+// Check "<1+ decimal digits>[d|D|đ|Đ]" for Vietnamese currency amounts like "500đ", "000đ" in "10.000đ"
+bool isDecimalDigitsPlusD(const std::u32string& w, char32_t expected_last_lower) {
+    if (w.size() < 2) return false;
+    if (toLowerVn(w.back()) != expected_last_lower) return false;
+    for (size_t i = 0; i + 1 < w.size(); ++i) {
+        if (w[i] < U'0' || w[i] > U'9') return false;
+    }
+    return true;
+}
+
 bool isValidOnset(const std::u32string& onset) {
     if (onset.empty()) return true;
     static constexpr std::array<std::u32string_view, 27> kValidOnsets = {
@@ -718,6 +728,7 @@ EditResult VnEngine::makeDiffResult(const std::u32string& old_word, const std::u
 }
 
 bool VnEngine::isCompleteVietnameseSyllable(const std::u32string& w) const {
+    if (isDecimalDigitsPlusD(w, U'đ')) return true;
     ParsedSyllable ps = parseSyllable(w);
     if (!ps.structurally_parsed) return false;
     if (ps.is_d_abbreviation) return true;
@@ -745,6 +756,7 @@ bool VnEngine::isCompleteVietnameseSyllable(const std::u32string& w) const {
 }
 
 bool VnEngine::canRemainVietnameseInProgress(const std::u32string& w) const {
+    if (isDecimalDigitsPlusD(w, U'đ')) return true;
     ParsedSyllable ps = parseSyllable(w);
     if (!ps.structurally_parsed) return false;
     if (ps.is_d_abbreviation || ps.is_onset_only || ps.is_bare_qu) return true;
@@ -1601,6 +1613,33 @@ EditResult VnEngine::processChar(char ch) {
 
     for (char32_t c : word_) {
         if (c >= U'0' && c <= U'9') {
+            // Support Vietnamese currency "<decimal digits>dd" -> "<digits>đ" (Telex) & "<digits>d9" -> "<digits>đ" (VNI)
+            // without affecting hex literals ("0x500dd") or git commit hashes ("500dd1f")!
+            if (isDecimalDigitsPlusD(word_, U'd')) {
+                if ((cfg_.method == InputMethod::Telex && low == 'd') ||
+                    (cfg_.method == InputMethod::Vni && ch == '9')) {
+                    bool upper_d = (word_.back() == U'D');
+                    word_.back() = upper_d ? U'Đ' : U'đ';
+                    raw_.push_back(ch);
+                    return makeDiffResult(old_word, word_);
+                }
+            } else if (isDecimalDigitsPlusD(word_, U'đ')) {
+                bool is_undo_key = (cfg_.method == InputMethod::Telex && low == 'd') ||
+                                   (cfg_.method == InputMethod::Vni && ch == '9');
+                if (is_undo_key) {
+                    // Escape "<digits>ddd" -> "<digits>dd" or "<digits>d99" -> "<digits>d9"
+                    word_ = utf8ToUtf32(raw_);
+                    raw_.push_back(ch);
+                    escape_locked_ = true;
+                    return makeDiffResult(old_word, word_);
+                }
+                // Trailing char after "<digits>đ" means it's an identifier/git hash ("500dd1f") -> auto-restore!
+                raw_.push_back(ch);
+                word_ = utf8ToUtf32(raw_);
+                escape_locked_ = true;
+                return makeDiffResult(old_word, word_);
+            }
+
             word_.push_back(static_cast<char32_t>(ch));
             raw_.push_back(ch);
             return {};
