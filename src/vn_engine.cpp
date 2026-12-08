@@ -50,18 +50,33 @@ struct VowelInfo {
     bool upper = false;
 };
 
-VowelInfo decodeVowel(char32_t ch) {
+struct PackedVowelInfo {
+    int8_t base = -1;
+    uint8_t tone = 0;
+    bool upper = false;
+};
+
+constexpr size_t kVowelLutSize = 0x1F00; // Covers all Latin + Latin Extended Additional (up to U+1EFF)
+
+constexpr std::array<PackedVowelInfo, kVowelLutSize> buildVowelDecodeLut() {
+    std::array<PackedVowelInfo, kVowelLutSize> lut{};
     for (int b = 0; b < 12; ++b) {
         for (int t = 0; t < 6; ++t) {
-            if (kVowelTable[b][t] == ch) {
-                return {b, t, false};
-            }
-            if (kVowelUpperTable[b][t] == ch) {
-                return {b, t, true};
-            }
+            char32_t low_cp = kVowelTable[b][t];
+            char32_t up_cp = kVowelUpperTable[b][t];
+            lut[low_cp] = {static_cast<int8_t>(b), static_cast<uint8_t>(t), false};
+            lut[up_cp] = {static_cast<int8_t>(b), static_cast<uint8_t>(t), true};
         }
     }
-    return {};
+    return lut;
+}
+
+constexpr auto kVowelDecodeLut = buildVowelDecodeLut();
+
+inline VowelInfo decodeVowel(char32_t ch) {
+    if (ch >= kVowelLutSize) return {};
+    const PackedVowelInfo& p = kVowelDecodeLut[ch];
+    return {p.base, p.tone, p.upper};
 }
 
 char32_t encodeVowel(int base, int tone, bool upper) {
