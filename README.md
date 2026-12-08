@@ -16,7 +16,8 @@
    - Giữ nguyên viết tắt chat tiếng Việt thông dụng (`ko đc đâu`, `đk`, `đt`, `đh`).
    - Hoàn tác dấu khi gõ phím lặp liên tiếp giống UniKey (`ddd` → `dd`, `aaa` → `aa`, `ass` → `as`, `ww` → `w`, `tesst` → `test`, `toansz` → `toan`) và bảo toàn chữ HOA/thường (`DDi` / `Ddi` → `Đi`).
 3. **Kiểm tra chính tả & Tự động khôi phục tiếng Anh (`Auto-Restore`):**
-   - Đang bật tiếng Việt vẫn gõ mượt hàng trăm từ tiếng Anh & lệnh Linux mà không cần tắt bộ gõ: `windows`, `arch`, `linux`, `pacman`, `makepkg`, `sudo`, `bash`, `hyprland`, `wayland`, `systemctl`, `docker`, `git`, `browser`, `software`, `testing`, `tests`, `user`, `users`, `with`, `wifi`, `web`, `win`, `work`, `word`, `book`, `good`, `tool`, `core`, `more`, `care`, `away`, `power`, `tomorrow`, `meet `, `raw `...
+   - Đang bật tiếng Việt vẫn gõ mượt hàng trăm từ tiếng Anh, tên hàm **CamelCase / thương hiệu** (`useState`, `isReady`, `isA`, `noOp`, `macOS`, `iOS`, `WayBar`, `GitHub`), **URL** (`www.archlinux.org`, `https://...`), **đường dẫn & file cấu hình Unix** (`/etc/pacman.conf`, `~/.config/fcitx5/conf/vnwin.conf`, `/var/log/pacman.log`, `archive.tar.gz`) và lệnh Linux mà không cần tắt bộ gõ.
+   - Tự phát hiện khi người dùng **click chuột nhảy con trỏ** sang dòng khác trong lúc đang gõ dở từ để không bao giờ xóa nhầm chữ tại vị trí con trỏ mới.
 4. **Phím tắt chuẩn Windows (`Ctrl + Shift` & `Alt + Z`):**
    - Giải phóng hoàn toàn **`Ctrl + Space`** cho tính năng gợi ý code (Autocomplete / IntelliSense) trong VS Code, Neovim, JetBrains IDEs.
 
@@ -126,10 +127,12 @@ vnwin-doctor         # Tự động kiểm tra toàn diện cài đặt, biến 
 
 ## Tự biên dịch & chạy bộ Kiểm thử (Testing)
 
-Dự án đi kèm 3 tầng kiểm thử tự động nghiêm ngặt:
+Dự án đi kèm 5 tầng kiểm thử tự động nghiêm ngặt (đã kiểm chứng với `AddressSanitizer` + `UndefinedBehaviorSanitizer`):
 1. **`test_vn_engine`**: Hơn 420 kịch bản từ vựng Tiếng Việt, Tiếng Anh, câu hỗn hợp, viết tắt, xóa sửa Backspace và **400.000 tổ hợp phím ngẫu nhiên (Fuzzing)**.
 2. **`test_vn_syllables_exhaustive`**: Mô phỏng vét cạn **55.518 cách gõ âm tiết Tiếng Việt** hợp lệ qua Telex (kiểu mới & kiểu cũ dịch chuyển dấu động) và VNI.
-3. **`test_fcitx5_integration`**: Kiểm thử trực tiếp runtime `fcitx::Instance` + `VnWinEngine` mô phỏng GTK/Qt Wayland, Kitty/Alacritty Terminal, Chrome Omnibox, Discord/VS Code Electron, trường mật khẩu, game loại trừ và bộ hẹn giờ FIFO.
+3. **`test_rounds_audit`**: Kiểm thử chuyên sâu CamelCase/thương hiệu, thơ văn học, URL `www.`, đường dẫn Unix `.conf`/`.tar`, email, sửa lỗi gõ nhầm giữa từ, VNI trộn phiên bản/IP và thêm **1.000.000 phím fuzzing đa cấu hình**.
+4. **`test_fcitx5_integration`**: Kiểm thử trực tiếp runtime `fcitx::Instance` + `VnWinEngine` mô phỏng GTK/Qt Wayland, Kitty/Alacritty Terminal, Chrome Omnibox, Discord/VS Code Electron, bảo vệ nhảy con trỏ khi click chuột, cách ly đa cửa sổ, trường mật khẩu, game loại trừ và bộ hẹn giờ FIFO.
+5. **`test_benchmark`**: Đo hiệu năng thực tế > 1.065.000 phím bấm (~`0.66 µs/phím`, tốc độ **1,5 triệu phím/giây**).
 
 ```bash
 # Chạy đầy đủ với CMake & CTest (yêu cầu Fcitx5Core):
