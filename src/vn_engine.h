@@ -89,6 +89,8 @@ private:
     // Bitmask / flag when user explicitly escaped a Telex/VNI transformation via double key;
     // suppresses re-applying transformations until word reset.
     bool escape_locked_ = false;
+    // Specific lock when 'ooo' escaped 'ô' -> "oo", keeping 'oooo' -> "ooo" while still allowing tones ("soóc", "rơ-moóc").
+    bool circumflex_o_escaped_ = false;
     // Set after '<2+ ASCII letters>.' or '@' so file extensions (.conf, .tar, .bar) and email hosts stay ASCII.
     bool next_dot_ascii_candidate_ = false;
     bool force_ascii_after_at_ = false;
@@ -102,6 +104,9 @@ private:
     int backtick_closing_run_ = 0;
     bool in_opening_backticks_ = false;
     bool last_char_toggled_backtick_ = false;
+    // GNU/POSIX CLI '--long-flag' tracking (e.g. '--test-dir', '--var')
+    int consecutive_hyphens_ = 0;
+    bool in_cli_long_flag_ = false;
 
     void clearWordStateOnly();
 

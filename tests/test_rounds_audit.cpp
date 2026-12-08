@@ -409,6 +409,32 @@ void runRound10MarkdownBackticksAndCodeCalls() {
           "r10-vn-parens-with-space");
 }
 
+// ============================================================================
+// ROUND 11: GNU/POSIX CLI '--long-flags' vs Hyphenated Vietnamese Words
+// ============================================================================
+void runRound11CliFlagsVsVietnameseHyphens() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    // 1. CLI double-hyphen long flags stay pure ASCII (even words like test, var, car, has, raw)
+    check(telex,
+          "ctest --test-dir build --output-on-failure --var=car --test-has",
+          "ctest --test-dir build --output-on-failure --var=car --test-has",
+          "r11-cli-long-flags");
+
+    // 2. Quoted Vietnamese value after '--flag=' still types full Vietnamese!
+    check(telex,
+          "git commit --author=\"Nguyeexn Vawn A\" --test",
+          "git commit --author=\"Nguyễn Văn A\" --test",
+          "r11-cli-flag-quoted-vn");
+
+    // 3. Hyphenated Vietnamese loanwords ("rơ-moóc", "quần soóc", "xoòng") & single-dash dialogue stay 100% Vietnamese!
+    check(telex,
+          "oo-too, pee-ddan, row-mooocs, quaanf sooocs, xooongf, vi-ruts, a-xits, ca-ra-oo-kee",
+          "ô-tô, pê-đan, rơ-moóc, quần soóc, xoòng, vi-rút, a-xít, ca-ra-ô-kê",
+          "r11-vn-hyphenated-words");
+    check(telex, "-DDi hocj nhes! - DDuwowcj thooi!", "-Đi học nhé! - Được thôi!", "r11-vn-dialogue-dash");
+}
+
 } // namespace
 
 int main() {
@@ -421,6 +447,7 @@ int main() {
     runRound8QuickTelexAndQuickConsonants();
     runRound9ManualWordRestore();
     runRound10MarkdownBackticksAndCodeCalls();
+    runRound11CliFlagsVsVietnameseHyphens();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

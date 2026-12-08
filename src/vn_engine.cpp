@@ -631,6 +631,7 @@ void VnEngine::clearWordStateOnly() {
     raw_.clear();
     standalone_w_active_ = false;
     escape_locked_ = false;
+    circumflex_o_escaped_ = false;
     next_dot_ascii_candidate_ = false;
     force_ascii_after_at_ = false;
     in_path_or_url_ = false;
@@ -644,6 +645,8 @@ void VnEngine::reset() {
     backtick_closing_run_ = 0;
     in_opening_backticks_ = false;
     last_char_toggled_backtick_ = false;
+    consecutive_hyphens_ = 0;
+    in_cli_long_flag_ = false;
 }
 
 std::string VnEngine::currentWordUtf8() const {
@@ -1476,12 +1479,26 @@ EditResult VnEngine::processChar(char ch) {
 
         bool was_empty_word = word_.empty();
         bool keep_path_mode = in_path_or_url_;
+        bool keep_cli_flag = in_cli_long_flag_;
+        int next_hyphens = 0;
+
         if (ch == ' ' || ch == ',' || ch == ';' || ch == '"' || ch == '\'' ||
             ch == '`' || ch == ')' || ch == ']' || ch == '}' || ch == '>') {
             keep_path_mode = false;
-        } else if (ch == '/' && was_empty_word) {
-            // Leading '/', '~/', './', '../', 'https://' enters path/URL mode until whitespace
-            keep_path_mode = true;
+            keep_cli_flag = false;
+        } else {
+            if (ch == '/' && was_empty_word) {
+                // Leading '/', '~/', './', '../', 'https://' enters path/URL mode until whitespace
+                keep_path_mode = true;
+            }
+            if (ch == '-') {
+                next_hyphens = was_empty_word ? (consecutive_hyphens_ + 1) : 1;
+                if (was_empty_word && next_hyphens >= 2 && cfg_.spell_check && cfg_.auto_restore) {
+                    keep_cli_flag = true;
+                }
+            } else if (ch != '=') {
+                keep_cli_flag = false;
+            }
         }
 
         if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
@@ -1493,24 +1510,29 @@ EditResult VnEngine::processChar(char ch) {
             if (ch == '.') next_dot_ascii_candidate_ = true;
             if (ch == '@') force_ascii_after_at_ = true;
             in_path_or_url_ = keep_path_mode;
+            in_cli_long_flag_ = keep_cli_flag;
+            consecutive_hyphens_ = next_hyphens;
             return makeDiffResult(old_word, target);
         }
         clearWordStateOnly();
         if (prev_was_pure_ascii_ident) next_dot_ascii_candidate_ = true;
         if (ch == '@') force_ascii_after_at_ = true;
         in_path_or_url_ = keep_path_mode;
+        in_cli_long_flag_ = keep_cli_flag;
+        consecutive_hyphens_ = next_hyphens;
         return {};
     }
 
+    consecutive_hyphens_ = 0;
     std::u32string old_word = word_;
     char low = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     bool is_upper = (ch >= 'A' && ch <= 'Z');
     bool is_digit = (ch >= '0' && ch <= '9');
 
     // File extension / property / domain after '<2+ ASCII letters>.' starting with lowercase,
-    // email domain after '@', or filesystem path / URL segment (/var/log, ~/.config/fcitx5/conf/...):
+    // email domain after '@', filesystem path / URL segment, or '--long-flag' CLI option:
     if (word_.empty()) {
-        if (in_path_or_url_ || force_ascii_after_at_ ||
+        if (in_path_or_url_ || in_cli_long_flag_ || force_ascii_after_at_ ||
             (next_dot_ascii_candidate_ && (ch >= 'a' && ch <= 'z'))) {
             escape_locked_ = true;
         }
@@ -1656,11 +1678,13 @@ EditResult VnEngine::processChar(char ch) {
                 undid = true;
             }
         } else if (low == 'a' || low == 'e' || low == 'o') {
-            std::u32string saved = word_;
-            if (tryApplyCircumflex(static_cast<char32_t>(low), consecutive_same_key)) {
-                transformed = true;
-            } else if (word_ != saved) {
-                undid = true;
+            if (!(low == 'o' && circumflex_o_escaped_)) {
+                std::u32string saved = word_;
+                if (tryApplyCircumflex(static_cast<char32_t>(low), consecutive_same_key)) {
+                    transformed = true;
+                } else if (word_ != saved) {
+                    undid = true;
+                }
             }
         } else if (low == 'd') {
             std::u32string saved = word_;
@@ -1713,14 +1737,20 @@ EditResult VnEngine::processChar(char ch) {
     }
 
     if (undid) {
-        // Deliberate double-key escape: revert transformation, append literal key, and lock further transforms
+        // Deliberate double-key escape: revert transformation, append literal key, and lock further transforms.
+        // Special Vietnamese case: "ooo" -> "oo" is a real Vietnamese vowel nucleus ("xoong", "quần soóc", "rơ-moóc"),
+        // so only lock 'o' circumflex rather than locking tones on the whole word!
         word_.push_back(static_cast<char32_t>(ch));
         raw_.push_back(ch);
         if (cfg_.spell_check && cfg_.auto_restore &&
             hasVietnameseChars(word_) && !canRemainVietnameseInProgress(word_)) {
             word_ = utf8ToUtf32(raw_);
+            escape_locked_ = true;
+        } else if (cfg_.method == InputMethod::Telex && low == 'o') {
+            circumflex_o_escaped_ = true;
+        } else {
+            escape_locked_ = true;
         }
-        escape_locked_ = true;
         return makeDiffResult(old_word, word_);
     }
 
