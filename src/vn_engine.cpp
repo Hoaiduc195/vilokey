@@ -132,7 +132,7 @@ bool isStopCoda(const std::u32string& coda) {
 
 bool isValidOnset(const std::u32string& onset) {
     if (onset.empty()) return true;
-    static const std::array<std::u32string_view, 27> kValidOnsets = {
+    static constexpr std::array<std::u32string_view, 27> kValidOnsets = {
         U"b", U"c", U"ch", U"d", U"đ", U"g", U"gh", U"gi", U"h", U"k",
         U"kh", U"l", U"m", U"n", U"ng", U"ngh", U"nh", U"p", U"ph", U"qu",
         U"r", U"s", U"t", U"th", U"tr", U"v", U"x"
@@ -142,7 +142,7 @@ bool isValidOnset(const std::u32string& onset) {
 
 bool isOnsetPrefix(const std::u32string& s) {
     // Valid consonant-only prefixes while typing an onset before any vowel
-    static const std::array<std::u32string_view, 28> kPrefixes = {
+    static constexpr std::array<std::u32string_view, 28> kPrefixes = {
         U"b", U"c", U"ch", U"d", U"đ", U"g", U"gh", U"gi", U"h", U"k",
         U"kh", U"l", U"m", U"n", U"ng", U"ngh", U"nh", U"p", U"ph", U"q", U"qu",
         U"r", U"s", U"t", U"th", U"tr", U"v", U"x"
@@ -152,7 +152,7 @@ bool isOnsetPrefix(const std::u32string& s) {
 
 bool isValidCoda(const std::u32string& coda) {
     if (coda.empty()) return true;
-    static const std::array<std::u32string_view, 8> kValidCodas = {
+    static constexpr std::array<std::u32string_view, 8> kValidCodas = {
         U"c", U"ch", U"m", U"n", U"ng", U"nh", U"p", U"t"
     };
     return std::find(kValidCodas.begin(), kValidCodas.end(), coda) != kValidCodas.end();
@@ -202,7 +202,7 @@ bool isValidCompleteRhyme(const std::u32string& onset,
 
     if (nuc.size() == 2) {
         // Open-only 2-vowel diphthongs
-        static const std::array<std::u32string_view, 18> kOpen2 = {
+        static constexpr std::array<std::u32string_view, 18> kOpen2 = {
             U"ai", U"ao", U"au", U"ay", U"ây", U"âu", U"eo", U"êu", U"ia",
             U"iu", U"oi", U"ôi", U"ơi", U"ua", U"ui", U"ưa", U"ưi", U"ưu"
         };
@@ -252,7 +252,7 @@ bool isValidCompleteRhyme(const std::u32string& onset,
             !codaInList(onset, {U"", U"h", U"kh", U"l", U"ng", U"nh", U"t", U"th", U"x"})) {
             return false;
         }
-        static const std::array<std::u32string_view, 12> kOpen3 = {
+        static constexpr std::array<std::u32string_view, 12> kOpen3 = {
             U"iêu", U"yêu", U"oai", U"oao", U"oay", U"oeo",
             U"uây", U"uôi", U"uya", U"uyu", U"ươi", U"ươu"
         };

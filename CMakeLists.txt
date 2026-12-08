@@ -11,7 +11,10 @@ include(GNUInstallDirs)
 
 add_library(vn_engine STATIC src/vn_engine.cpp)
 target_include_directories(vn_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-set_target_properties(vn_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(vn_engine PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
 target_compile_options(vn_engine PRIVATE -Wall -Wextra)
 
 add_executable(vnwin-sim src/vnwin_sim.cpp)
@@ -40,6 +43,12 @@ if(BUILD_TESTS)
     target_link_libraries(test_benchmark PRIVATE vn_engine)
     target_compile_options(test_benchmark PRIVATE -Wall -Wextra)
     add_test(NAME test_benchmark COMMAND test_benchmark)
+
+    find_package(Threads REQUIRED)
+    add_executable(test_thread_safety tests/test_thread_safety.cpp)
+    target_link_libraries(test_thread_safety PRIVATE vn_engine Threads::Threads)
+    target_compile_options(test_thread_safety PRIVATE -Wall -Wextra)
+    add_test(NAME test_thread_safety COMMAND test_thread_safety)
 endif()
 
 if(BUILD_FCITX5_ADDON)
@@ -48,7 +57,10 @@ if(BUILD_FCITX5_ADDON)
 
     add_library(vnwin MODULE src/vnwin.cpp)
     target_link_libraries(vnwin PRIVATE vn_engine Fcitx5::Core)
-    set_target_properties(vnwin PROPERTIES PREFIX "lib")
+    set_target_properties(vnwin PROPERTIES
+        PREFIX "lib"
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
     target_compile_options(vnwin PRIVATE -Wall -Wextra)
 
     if(BUILD_TESTS)
