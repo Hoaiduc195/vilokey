@@ -25,6 +25,11 @@ if(BUILD_TESTS)
     target_link_libraries(test_vn_syllables_exhaustive PRIVATE vn_engine)
     target_compile_options(test_vn_syllables_exhaustive PRIVATE -Wall -Wextra)
     add_test(NAME test_vn_syllables_exhaustive COMMAND test_vn_syllables_exhaustive)
+
+    add_executable(test_rounds_audit tests/test_rounds_audit.cpp)
+    target_link_libraries(test_rounds_audit PRIVATE vn_engine)
+    target_compile_options(test_rounds_audit PRIVATE -Wall -Wextra)
+    add_test(NAME test_rounds_audit COMMAND test_rounds_audit)
 endif()
 
 if(BUILD_FCITX5_ADDON)

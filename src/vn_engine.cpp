@@ -1148,6 +1148,29 @@ EditResult VnEngine::processChar(char ch) {
         return {};
     }
 
+    // CamelCase / mid-word uppercase transition (lower -> UPPER, e.g. "isA", "hasA", "noOp",
+    // "toS", "useState", "isReady", "macOS", "iOS", "dBus", "WayBar"):
+    // Vietnamese words never transition from lowercase back to UPPERCASE mid-word.
+    if (cfg_.spell_check && cfg_.auto_restore && is_upper && !raw_.empty()) {
+        bool has_prior_lower = false;
+        for (char rc : raw_) {
+            if (rc >= 'a' && rc <= 'z') {
+                has_prior_lower = true;
+                break;
+            }
+        }
+        if (has_prior_lower) {
+            raw_.push_back(ch);
+            escape_locked_ = true;
+            if (hasVietnameseChars(word_)) {
+                word_ = utf8ToUtf32(raw_);
+                return makeDiffResult(old_word, word_);
+            }
+            word_.push_back(static_cast<char32_t>(ch));
+            return {};
+        }
+    }
+
     // Digits inside a word:
     // - In Telex mode, digits never represent tones/modifiers; if word already has Vietnamese chars
     //   (e.g. "w3c", "web3", "aa1"), auto-restore to raw ASCII immediately.
