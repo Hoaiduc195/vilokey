@@ -1,12 +1,21 @@
 #include "vn_engine.h"
 
-#include <cassert>
+#include <cstdlib>
 #include <cstdint>
 #include <iostream>
 #include <random>
 #include <string>
 #include <utility>
 #include <vector>
+
+#define VNWIN_REQUIRE(expr)                                                  \
+    do {                                                                     \
+        if (!(expr)) {                                                       \
+            std::cerr << "REQUIRE FAILED at " << __FILE__ << ":" << __LINE__ \
+                      << ": " << #expr << "\n";                              \
+            std::abort();                                                    \
+        }                                                                    \
+    } while (0)
 
 using namespace vnwin;
 
@@ -26,14 +35,14 @@ static std::string simulateTyping(VnEngine& engine, const std::string& keys) {
             if (res.delete_count > screen.size()) {
                 std::cerr << "FATAL: delete_count (" << res.delete_count
                           << ") > screen.size() (" << screen.size() << ") on keys=\"" << keys << "\"\n";
-                assert(false);
+                VNWIN_REQUIRE(false);
             }
             std::u32string actual_suffix = screen.substr(screen.size() - res.delete_count);
             if (actual_suffix != res.deleted_text) {
                 std::cerr << "FATAL: deleted_text mismatch on keys=\"" << keys
                           << "\" actual_suffix=\"" << utf32ToUtf8(actual_suffix)
                           << "\" expected_deleted=\"" << utf32ToUtf8(res.deleted_text) << "\"\n";
-                assert(false);
+                VNWIN_REQUIRE(false);
             }
             screen.resize(screen.size() - res.delete_count);
             std::u32string ins = utf8ToUtf32(res.commit_text);
@@ -370,7 +379,7 @@ static void testFuzzInvariants() {
             }
             std::string out = simulateTyping(eng, seq);
             // Round-trip UTF-8 <-> UTF-32 integrity check
-            assert(utf32ToUtf8(utf8ToUtf32(out)) == out);
+            VNWIN_REQUIRE(utf32ToUtf8(utf8ToUtf32(out)) == out);
         }
     }
 }

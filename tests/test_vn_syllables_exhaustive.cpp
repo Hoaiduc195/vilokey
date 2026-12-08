@@ -1,9 +1,18 @@
 #include "vn_engine.h"
 
-#include <cassert>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <vector>
+
+#define VNWIN_REQUIRE(expr)                                                  \
+    do {                                                                     \
+        if (!(expr)) {                                                       \
+            std::cerr << "REQUIRE FAILED at " << __FILE__ << ":" << __LINE__ \
+                      << ": " << #expr << "\n";                              \
+            std::abort();                                                    \
+        }                                                                    \
+    } while (0)
 
 using namespace vnwin;
 
@@ -52,8 +61,8 @@ std::string simulate(VnEngine& engine, const std::string& keys) {
         if (!res.handled) {
             screen.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
         } else {
-            assert(res.delete_count <= screen.size());
-            assert(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
+            VNWIN_REQUIRE(res.delete_count <= screen.size());
+            VNWIN_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
             screen.resize(screen.size() - res.delete_count);
             screen.append(utf8ToUtf32(res.commit_text));
         }
@@ -105,7 +114,7 @@ std::string buildExpectedSyllable(const std::u32string& onset,
 
     int target_idx = nuc_offset + target_in_nuc;
     int b = baseIndexOf(w[target_idx]);
-    assert(b >= 0);
+    VNWIN_REQUIRE(b >= 0);
     w[target_idx] = kVowelTable[b][tone];
     return utf32ToUtf8(w);
 }
@@ -150,7 +159,7 @@ std::string buildKeystrokes(const std::u32string& onset,
     } else {
         for (char32_t v : nuc) {
             int b = baseIndexOf(v);
-            assert(b >= 0);
+            VNWIN_REQUIRE(b >= 0);
             if (b == 0) keys += "a";
             else if (b == 1) keys += (method == InputMethod::Telex) ? "aw" : "a8";
             else if (b == 2) keys += (method == InputMethod::Telex) ? "aa" : "a6";
@@ -297,15 +306,15 @@ int main() {
 
     // Extra config mode checks: Simple Telex (standalone_w = false), strict marking, flushWordBreak
     VnEngine simple_telex({InputMethod::Telex, true, true, true, true, false, false});
-    assert(simulate(simple_telex, "w ") == "w ");
-    assert(simulate(simple_telex, "www.archlinux.org ") == "www.archlinux.org ");
-    assert(simulate(simple_telex, "thuowng ") == "thương ");
+    VNWIN_REQUIRE(simulate(simple_telex, "w ") == "w ");
+    VNWIN_REQUIRE(simulate(simple_telex, "www.archlinux.org ") == "www.archlinux.org ");
+    VNWIN_REQUIRE(simulate(simple_telex, "thuowng ") == "thương ");
 
     telex_mod.reset();
     for (char c : std::string("meet")) telex_mod.processChar(c);
-    assert(telex_mod.currentWordUtf8() == "mêt");
+    VNWIN_REQUIRE(telex_mod.currentWordUtf8() == "mêt");
     EditResult wb = telex_mod.flushWordBreak();
-    assert(wb.handled && wb.delete_count == 2 && wb.commit_text == "eet");
+    VNWIN_REQUIRE(wb.handled && wb.delete_count == 2 && wb.commit_text == "eet");
 
     if (failures > 0) {
         std::cerr << failures << " failures out of " << tested_simulations << " exhaustive syllable simulations!\n";

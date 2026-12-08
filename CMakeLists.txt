@@ -36,6 +36,13 @@ if(BUILD_FCITX5_ADDON)
     set_target_properties(vnwin PROPERTIES PREFIX "lib")
     target_compile_options(vnwin PRIVATE -Wall -Wextra)
 
+    if(BUILD_TESTS)
+        add_executable(test_fcitx5_integration tests/test_fcitx5_integration.cpp src/vnwin.cpp)
+        target_link_libraries(test_fcitx5_integration PRIVATE vn_engine Fcitx5::Core)
+        target_compile_options(test_fcitx5_integration PRIVATE -Wall -Wextra)
+        add_test(NAME test_fcitx5_integration COMMAND test_fcitx5_integration)
+    endif()
+
     install(TARGETS vnwin DESTINATION "${FCITX_INSTALL_ADDONDIR}")
 
     configure_file(data/vnwin-addon.conf.in.in "${CMAKE_CURRENT_BINARY_DIR}/vnwin.conf" @ONLY)

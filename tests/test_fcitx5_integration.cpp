@@ -1,0 +1,302 @@
+#include "vnwin.h"
+
+#include <fcitx-config/rawconfig.h>
+#include <fcitx-utils/event.h>
+#include <fcitx-utils/key.h>
+#include <fcitx-utils/keysym.h>
+#include <fcitx/inputcontext.h>
+#include <fcitx/inputmethodentry.h>
+#include <fcitx/instance.h>
+#include <fcitx/surroundingtext.h>
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#define VNWIN_REQUIRE(expr)                                                        \
+    do {                                                                           \
+        if (!(expr)) {                                                             \
+            std::cerr << "REQUIRE FAILED at " << __FILE__ << ":" << __LINE__       \
+                      << ": " << #expr << "\n";                                    \
+            std::abort();                                                          \
+        }                                                                          \
+    } while (0)
+
+namespace {
+
+enum class MockAppKind {
+    WaylandNativeEditor,   // Valid SurroundingText (GTK4 / Qt6 / Firefox)
+    GpuTerminal,           // No SurroundingText (Kitty / Alacritty / WezTerm)
+    ChromeOmnibox,         // Advertises SurroundingText + Url, ignores deleteSurroundingText!
+    StaleElectronEditor,   // Advertises SurroundingText, but surroundingText() is stale!
+    PasswordField,         // CapabilityFlag::Password
+};
+
+class MockAppInputContext final : public fcitx::InputContext {
+public:
+    MockAppInputContext(fcitx::InputContextManager& mgr,
+                        const std::string& prog,
+                        MockAppKind kind,
+                        std::string frontend_name = "wayland")
+        : fcitx::InputContext(mgr, prog),
+          kind_(kind),
+          frontend_name_(std::move(frontend_name)) {
+        fcitx::CapabilityFlags flags;
+        if (kind_ == MockAppKind::WaylandNativeEditor) {
+            flags |= fcitx::CapabilityFlag::SurroundingText;
+        } else if (kind_ == MockAppKind::ChromeOmnibox) {
+            flags |= fcitx::CapabilityFlag::SurroundingText;
+            flags |= fcitx::CapabilityFlag::Url;
+        } else if (kind_ == MockAppKind::StaleElectronEditor) {
+            flags |= fcitx::CapabilityFlag::SurroundingText;
+        } else if (kind_ == MockAppKind::PasswordField) {
+            flags |= fcitx::CapabilityFlag::Password;
+        }
+        setCapabilityFlags(flags);
+        created();
+        syncSurrounding();
+    }
+
+    ~MockAppInputContext() override { destroy(); }
+
+    const char* frontend() const override { return frontend_name_.c_str(); }
+
+    std::string textUtf8() const { return vnwin::utf32ToUtf8(buffer_); }
+    void clearBuffer() {
+        buffer_.clear();
+        delete_surrounding_calls_ = 0;
+        fake_backspace_presses_ = 0;
+        syncSurrounding();
+    }
+
+    int deleteSurroundingCalls() const { return delete_surrounding_calls_; }
+    int fakeBackspacePresses() const { return fake_backspace_presses_; }
+
+    // Simulate user typing a hardware key into Fcitx5 -> VnWinEngine
+    void sendKey(vnwin::VnWinEngine& engine,
+                 const fcitx::InputMethodEntry& entry,
+                 fcitx::Key key,
+                 bool is_release = false) {
+        fcitx::KeyEvent ev(this, key, is_release);
+        engine.keyEvent(entry, ev);
+        if (!is_release && !ev.filtered()) {
+            applyUnfilteredKey(key);
+        }
+    }
+
+    void typeAscii(vnwin::VnWinEngine& engine,
+                   const fcitx::InputMethodEntry& entry,
+                   const std::string& seq) {
+        for (char ch : seq) {
+            if (ch == '\b') {
+                sendKey(engine, entry, fcitx::Key(FcitxKey_BackSpace, fcitx::KeyStates{}, 22), false);
+                sendKey(engine, entry, fcitx::Key(FcitxKey_BackSpace, fcitx::KeyStates{}, 22), true);
+            } else if (ch == '\n') {
+                sendKey(engine, entry, fcitx::Key(FcitxKey_Return), false);
+                sendKey(engine, entry, fcitx::Key(FcitxKey_Return), true);
+            } else {
+                auto sym = static_cast<fcitx::KeySym>(static_cast<unsigned char>(ch));
+                sendKey(engine, entry, fcitx::Key(sym), false);
+                sendKey(engine, entry, fcitx::Key(sym), true);
+            }
+        }
+    }
+
+protected:
+    void commitStringImpl(const std::string& text) override {
+        buffer_.append(vnwin::utf8ToUtf32(text));
+        syncSurrounding();
+    }
+
+    void deleteSurroundingTextImpl(int offset, unsigned int size) override {
+        ++delete_surrounding_calls_;
+        if (kind_ == MockAppKind::ChromeOmnibox || kind_ == MockAppKind::StaleElectronEditor) {
+            // Simulate broken apps that ignore deleteSurroundingText!
+            return;
+        }
+        VNWIN_REQUIRE(offset < 0);
+        size_t del = static_cast<size_t>(-offset);
+        VNWIN_REQUIRE(del == size && del <= buffer_.size());
+        buffer_.resize(buffer_.size() - del);
+        syncSurrounding();
+    }
+
+    void forwardKeyImpl(const fcitx::ForwardKeyEvent& key) override {
+        if (key.isRelease()) return;
+        if (key.rawKey().sym() == FcitxKey_BackSpace) {
+            // Verify hardware XKB keycode 22 is attached so Wayland/XWayland/Terminals never drop it!
+            VNWIN_REQUIRE(key.rawKey().code() == 22);
+            ++fake_backspace_presses_;
+            if (!buffer_.empty()) {
+                buffer_.pop_back();
+            }
+            syncSurrounding();
+        }
+    }
+
+    void updatePreeditImpl() override {}
+
+private:
+    void applyUnfilteredKey(const fcitx::Key& key) {
+        fcitx::KeySym sym = key.sym();
+        if (sym == FcitxKey_BackSpace) {
+            if (!buffer_.empty()) buffer_.pop_back();
+        } else if (sym == FcitxKey_Return) {
+            buffer_.push_back(U'\n');
+        } else if (sym >= 0x20 && sym <= 0x7E) {
+            buffer_.push_back(static_cast<char32_t>(sym));
+        } else if (sym >= FcitxKey_KP_Space && sym <= FcitxKey_KP_9) {
+            uint32_t ucs = fcitx::Key::keySymToUnicode(sym);
+            if (ucs >= 0x20 && ucs <= 0x7E) {
+                buffer_.push_back(static_cast<char32_t>(ucs));
+            }
+        }
+        syncSurrounding();
+    }
+
+    void syncSurrounding() {
+        if (kind_ == MockAppKind::WaylandNativeEditor || kind_ == MockAppKind::ChromeOmnibox) {
+            std::string u8 = vnwin::utf32ToUtf8(buffer_);
+            surroundingText().setText(u8, buffer_.size(), buffer_.size());
+            updateSurroundingText();
+        } else if (kind_ == MockAppKind::StaleElectronEditor) {
+            // Intentionally lag behind / report stale content
+            surroundingText().setText("stale_prefix", 5, 5);
+            updateSurroundingText();
+        }
+    }
+
+    MockAppKind kind_;
+    std::string frontend_name_;
+    std::u32string buffer_;
+    int delete_surrounding_calls_ = 0;
+    int fake_backspace_presses_ = 0;
+};
+
+} // namespace
+
+int main() {
+    char arg0[] = "test_fcitx5_integration";
+    char arg1[] = "--disable=all";
+    char* argv[] = {arg0, arg1, nullptr};
+
+    fcitx::Instance instance(2, argv);
+    vnwin::VnWinEngine engine(&instance);
+    fcitx::InputMethodEntry entry("vnwin", "VNWin", "vi", "vnwin");
+
+    auto& ic_mgr = instance.inputContextManager();
+
+    // 1. Native Wayland GTK4/Qt6/Firefox Editor (Verified SurroundingText path)
+    {
+        MockAppInputContext gtk_ic(ic_mgr, "firefox", MockAppKind::WaylandNativeEditor);
+        fcitx::InputContextEvent act_ev(&gtk_ic, fcitx::EventType::InputContextInputMethodActivated);
+        engine.activate(entry, act_ev);
+
+        gtk_ic.typeAscii(engine, entry, "Chaof Arch Linux! Tieengs Vieetj muwowtj maf.");
+        VNWIN_REQUIRE(gtk_ic.textUtf8() == "Chào Arch Linux! Tiếng Việt mượt mà.");
+        VNWIN_REQUIRE(gtk_ic.deleteSurroundingCalls() > 0);
+        VNWIN_REQUIRE(gtk_ic.fakeBackspacePresses() == 0);
+
+        // Return key flushes incomplete English word restore ("meet\n") atomically via SurroundingText
+        gtk_ic.clearBuffer();
+        gtk_ic.typeAscii(engine, entry, "meet\n");
+        VNWIN_REQUIRE(gtk_ic.textUtf8() == "meet\n");
+    }
+
+    // 2. GPU Terminal (Kitty / Alacritty / WezTerm: FakeBackspace with XKB keycode 22)
+    {
+        MockAppInputContext term_ic(ic_mgr, "kitty", MockAppKind::GpuTerminal);
+        term_ic.typeAscii(engine, entry, "sudo pacman -S fcitx5 # gox tieengs Vieetj treen terminal");
+        VNWIN_REQUIRE(term_ic.textUtf8() == "sudo pacman -S fcitx5 # gõ tiếng Việt trên terminal");
+        VNWIN_REQUIRE(term_ic.deleteSurroundingCalls() == 0);
+        VNWIN_REQUIRE(term_ic.fakeBackspacePresses() > 0);
+    }
+
+    // 3. Google Chrome Omnibox (CapabilityFlag::Url -> must bypass broken SurroundingText!)
+    {
+        MockAppInputContext chrome_url_ic(ic_mgr, "google-chrome", MockAppKind::ChromeOmnibox);
+        chrome_url_ic.typeAscii(engine, entry, "timf kieems treen Chrome");
+        VNWIN_REQUIRE(chrome_url_ic.textUtf8() == "tìm kiếm trên Chrome");
+        VNWIN_REQUIRE(chrome_url_ic.deleteSurroundingCalls() == 0);
+        VNWIN_REQUIRE(chrome_url_ic.fakeBackspacePresses() > 0);
+    }
+
+    // 4. Fast-typing Electron App (VS Code / Discord with stale SurroundingText -> auto fallback!)
+    {
+        MockAppInputContext electron_ic(ic_mgr, "discord", MockAppKind::StaleElectronEditor);
+        electron_ic.typeAscii(engine, entry, "toasn hocj vaf code");
+        VNWIN_REQUIRE(electron_ic.textUtf8() == "toán học và code");
+        VNWIN_REQUIRE(electron_ic.deleteSurroundingCalls() == 0);
+        VNWIN_REQUIRE(electron_ic.fakeBackspacePresses() > 0);
+    }
+
+    // 5. Shift key press/release mid-word + Password field + Excluded App bypass
+    {
+        MockAppInputContext term_ic(ic_mgr, "alacritty", MockAppKind::GpuTerminal);
+        term_ic.sendKey(engine, entry, fcitx::Key(FcitxKey_Shift_L), false);
+        term_ic.sendKey(engine, entry, fcitx::Key(FcitxKey_D, fcitx::KeyStates{fcitx::KeyState::Shift}), false);
+        term_ic.sendKey(engine, entry, fcitx::Key(FcitxKey_Shift_L), true);
+        term_ic.typeAscii(engine, entry, "di hocj");
+        VNWIN_REQUIRE(term_ic.textUtf8() == "Đi học");
+
+        // Password field must never transform
+        MockAppInputContext pw_ic(ic_mgr, "firefox", MockAppKind::PasswordField);
+        pw_ic.typeAscii(engine, entry, "tieengsVieetj123");
+        VNWIN_REQUIRE(pw_ic.textUtf8() == "tieengsVieetj123");
+
+        // Excluded app ("cs2") must bypass Vietnamese
+        fcitx::RawConfig cfg;
+        cfg.setValueByPath("ExcludedApps/0", "cs2");
+        engine.setConfig(cfg);
+
+        MockAppInputContext game_ic(ic_mgr, "cs2_linux64", MockAppKind::GpuTerminal);
+        game_ic.typeAscii(engine, entry, "wasd ddi");
+        VNWIN_REQUIRE(game_ic.textUtf8() == "wasd ddi");
+    }
+
+    // 6. Delayed FakeBackspace Commit Timer (BackspaceDelayMs = 8ms): both fast FIFO flush & async timer fire
+    {
+        fcitx::RawConfig cfg;
+        cfg.setValueByPath("BackspaceDelayMs", "8");
+        cfg.setValueByPath("InputMethod", "Telex");
+        engine.setConfig(cfg);
+
+        MockAppInputContext slow_wl_ic(ic_mgr, "electron", MockAppKind::GpuTerminal);
+        // Fast burst (0ms between keys): pending commits must flush in strict FIFO order!
+        slow_wl_ic.typeAscii(engine, entry, "tieengs ");
+        VNWIN_REQUIRE(slow_wl_ic.textUtf8() == "tiếng ");
+
+        // Single delayed transformation ("dd") waiting for eventLoop timer to fire
+        slow_wl_ic.clearBuffer();
+        slow_wl_ic.typeAscii(engine, entry, "dd");
+        auto quit_timer = instance.eventLoop().addTimeEvent(
+            CLOCK_MONOTONIC,
+            fcitx::now(CLOCK_MONOTONIC) + 25000ULL, // 25ms > 8ms
+            0,
+            [&instance](fcitx::EventSourceTime*, uint64_t) {
+                instance.eventLoop().exit();
+                return false;
+            });
+        instance.eventLoop().exec();
+        VNWIN_REQUIRE(slow_wl_ic.textUtf8() == "đ");
+    }
+
+    // 7. VNI Mode with Numpad keys (FcitxKey_KP_6, FcitxKey_KP_1)
+    {
+        fcitx::RawConfig cfg;
+        cfg.setValueByPath("InputMethod", "VNI");
+        cfg.setValueByPath("BackspaceDelayMs", "0");
+        engine.setConfig(cfg);
+
+        MockAppInputContext vni_ic(ic_mgr, "kate", MockAppKind::WaylandNativeEditor);
+        vni_ic.typeAscii(engine, entry, "tie");
+        vni_ic.sendKey(engine, entry, fcitx::Key(FcitxKey_KP_6), false);
+        vni_ic.typeAscii(engine, entry, "ng");
+        vni_ic.sendKey(engine, entry, fcitx::Key(FcitxKey_KP_1), false);
+        VNWIN_REQUIRE(vni_ic.textUtf8() == "tiếng");
+    }
+
+    std::cout << "All 7 live Fcitx5 runtime integration scenarios passed!\n";
+    return 0;
+}
