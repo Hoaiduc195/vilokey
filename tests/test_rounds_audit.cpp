@@ -718,6 +718,19 @@ void runRound31Rfc3629Utf8Hardening() {
     ++g_checks;
 }
 
+// ============================================================================
+// ROUND 32: Bounded Word Buffer Cap (50,000 Unspaced Characters O(1) Memory)
+// ============================================================================
+void runRound32BoundedBufferOverflowProtection() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    // Simulate holding down keys / pasting a 50,000-char JWT token without spaces, followed by Vietnamese
+    std::string giant_token(50000, 'x');
+    std::string input = giant_token + " tieengs Vieetj";
+    std::string expected = giant_token + " tiếng Việt";
+    check(telex, input, expected, "r32-50k-unspaced-cap");
+}
+
 } // namespace
 
 int main() {
@@ -743,6 +756,7 @@ int main() {
     runRound25CustomEnglishWordList();
     runRound26UnikeyMacroFileCompatibility();
     runRound31Rfc3629Utf8Hardening();
+    runRound32BoundedBufferOverflowProtection();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

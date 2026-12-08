@@ -755,6 +755,7 @@ void VnEngine::clearWordStateOnly() {
     standalone_w_active_ = false;
     escape_locked_ = false;
     circumflex_o_escaped_ = false;
+    overflow_passthrough_ = false;
     next_dot_ascii_candidate_ = false;
     force_ascii_after_at_ = false;
     in_path_or_url_ = false;
@@ -817,6 +818,9 @@ void VnEngine::syncRawAfterBackspace(char32_t deleted_cp) {
 }
 
 void VnEngine::onBackspace() {
+    if (overflow_passthrough_) {
+        return;
+    }
     if (word_.empty()) {
         pending_arrow_word_.clear();
         pending_arrow_raw_.clear();
@@ -1813,6 +1817,31 @@ EditResult VnEngine::processChar(char ch) {
     consecutive_dots_ = 0;
     consecutive_colons_ = 0;
     consecutive_hyphens_ = 0;
+
+    if (overflow_passthrough_) {
+        return {};
+    }
+
+    constexpr size_t kMaxTrackedWordLen = 64;
+    if (word_.size() >= kMaxTrackedWordLen || raw_.size() >= kMaxTrackedWordLen * 2) {
+        std::u32string old_word = word_;
+        bool need_restore = cfg_.spell_check && cfg_.auto_restore && hasActiveTransform() &&
+                            !isCompleteVietnameseSyllable(word_);
+        std::u32string restored;
+        if (need_restore) {
+            restored = utf8ToUtf32(raw_);
+            restored.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
+        }
+        word_.clear();
+        raw_.clear();
+        quick_consonant_used_ = false;
+        overflow_passthrough_ = true;
+        if (need_restore) {
+            return makeDiffResult(old_word, restored);
+        }
+        return {};
+    }
+
     std::u32string old_word = word_;
     char low = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     bool is_upper = (ch >= 'A' && ch <= 'Z');

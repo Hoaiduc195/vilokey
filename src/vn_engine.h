@@ -97,6 +97,8 @@ private:
     bool escape_locked_ = false;
     // Specific lock when 'ooo' escaped 'ô' -> "oo", keeping 'oooo' -> "ooo" while still allowing tones ("soóc", "rơ-moóc").
     bool circumflex_o_escaped_ = false;
+    // Bounded O(1) memory protection when typing > 64 continuous unspaced characters (e.g. JWTs, key hold).
+    bool overflow_passthrough_ = false;
     // Set after '<2+ ASCII letters>.' or '@' so file extensions (.conf, .tar, .bar) and email hosts stay ASCII.
     bool next_dot_ascii_candidate_ = false;
     bool force_ascii_after_at_ = false;
