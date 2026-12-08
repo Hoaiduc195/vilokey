@@ -86,6 +86,11 @@ if(BUILD_FCITX5_ADDON)
     install(FILES data/fcitx-vnwin.svg
             RENAME "org.fcitx.Fcitx5.fcitx-vnwin.svg"
             DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+    install(FILES data/fcitx-vnwin-en.svg
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+    install(FILES data/fcitx-vnwin-en.svg
+            RENAME "org.fcitx.Fcitx5.fcitx-vnwin-en.svg"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
 
     install(PROGRAMS scripts/vnwin-ctl.sh
             RENAME "vnwin-ctl"

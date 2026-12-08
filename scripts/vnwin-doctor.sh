@@ -46,12 +46,14 @@ else
     fail "Thiếu /usr/share/fcitx5/{addon,inputmethod}/vnwin.conf"
 fi
 
-# 4. Check icons
+# 4. Check icons (VN crimson + EN blue badges)
 if [[ -f /usr/share/icons/hicolor/scalable/apps/fcitx-vnwin.svg && \
-      -f /usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-vnwin.svg ]]; then
-    pass "Icon khay hệ thống (fcitx-vnwin.svg) đã cài đặt"
+      -f /usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-vnwin.svg && \
+      -f /usr/share/icons/hicolor/scalable/apps/fcitx-vnwin-en.svg && \
+      -f /usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-vnwin-en.svg ]]; then
+    pass "Bộ icon khay hệ thống (VN đỏ / EN xanh kiểu UniKey Windows) đã cài đặt"
 else
-    warn "Chưa thấy icon fcitx-vnwin.svg trong /usr/share/icons/hicolor/scalable/apps"
+    warn "Chưa đủ bộ icon fcitx-vnwin{,-en}.svg trong /usr/share/icons/hicolor/scalable/apps"
 fi
 
 # 5. Check Arch frontend modules (fcitx5-gtk / fcitx5-qt) if pacman exists
