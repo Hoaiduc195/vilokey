@@ -108,6 +108,9 @@ private:
     // GNU/POSIX CLI '--long-flag' tracking (e.g. '--test-dir', '--var')
     int consecutive_hyphens_ = 0;
     bool in_cli_long_flag_ = false;
+    // Shell variable ($VAR, ${VAR_NAME}) & backslash escape/regex/LaTeX (\w+, \bar{x}, \textbf{Tiếng Việt})
+    bool in_shell_var_ = false;
+    bool force_ascii_after_backslash_ = false;
 
     void clearWordStateOnly();
 

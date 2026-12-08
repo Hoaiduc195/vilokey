@@ -676,6 +676,8 @@ void VnEngine::reset() {
     last_char_toggled_backtick_ = false;
     consecutive_hyphens_ = 0;
     in_cli_long_flag_ = false;
+    in_shell_var_ = false;
+    force_ascii_after_backslash_ = false;
 }
 
 std::string VnEngine::currentWordUtf8() const {
@@ -1537,7 +1539,16 @@ EditResult VnEngine::processChar(char ch) {
         bool was_empty_word = word_.empty();
         bool keep_path_mode = in_path_or_url_;
         bool keep_cli_flag = in_cli_long_flag_;
+        bool keep_shell_var = in_shell_var_;
         int next_hyphens = 0;
+
+        if (ch == '$') {
+            if (cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore) {
+                keep_shell_var = true;
+            }
+        } else if (keep_shell_var && !(ch == '{' || ch == '_')) {
+            keep_shell_var = false;
+        }
 
         if (ch == ' ' || ch == ',' || ch == ';' || ch == '"' || ch == '\'' ||
             ch == '`' || ch == ')' || ch == ']' || ch == '}' || ch == '>') {
@@ -1558,6 +1569,8 @@ EditResult VnEngine::processChar(char ch) {
             }
         }
 
+        bool after_bs = (ch == '\\' && cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore);
+
         if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
             hasActiveTransform() && !isCompleteVietnameseSyllable(word_)) {
             std::u32string old_word = word_;
@@ -1568,6 +1581,8 @@ EditResult VnEngine::processChar(char ch) {
             if (ch == '@') force_ascii_after_at_ = true;
             in_path_or_url_ = keep_path_mode;
             in_cli_long_flag_ = keep_cli_flag;
+            in_shell_var_ = keep_shell_var;
+            force_ascii_after_backslash_ = after_bs;
             consecutive_hyphens_ = next_hyphens;
             return makeDiffResult(old_word, target);
         }
@@ -1576,6 +1591,8 @@ EditResult VnEngine::processChar(char ch) {
         if (ch == '@') force_ascii_after_at_ = true;
         in_path_or_url_ = keep_path_mode;
         in_cli_long_flag_ = keep_cli_flag;
+        in_shell_var_ = keep_shell_var;
+        force_ascii_after_backslash_ = after_bs;
         consecutive_hyphens_ = next_hyphens;
         return {};
     }
@@ -1587,14 +1604,16 @@ EditResult VnEngine::processChar(char ch) {
     bool is_digit = (ch >= '0' && ch <= '9');
 
     // File extension / property / domain after '<2+ ASCII letters>.' starting with lowercase,
-    // email domain after '@', filesystem path / URL segment, or '--long-flag' CLI option:
+    // email domain after '@', filesystem path / URL segment, '--long-flag', '$SHELL_VAR', or '\escape':
     if (word_.empty()) {
-        if (in_path_or_url_ || in_cli_long_flag_ || force_ascii_after_at_ ||
+        if (in_path_or_url_ || in_cli_long_flag_ || in_shell_var_ ||
+            force_ascii_after_backslash_ || force_ascii_after_at_ ||
             (next_dot_ascii_candidate_ && (ch >= 'a' && ch <= 'z'))) {
             escape_locked_ = true;
         }
         next_dot_ascii_candidate_ = false;
         force_ascii_after_at_ = false;
+        force_ascii_after_backslash_ = false;
     }
 
     // Once user explicitly escaped a Telex/VNI sequence in this word, pass remaining chars literally

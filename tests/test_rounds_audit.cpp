@@ -559,6 +559,31 @@ void runRound20AllowForeignConsonantsOption() {
           "zeros zebra zone json file fork golf quiz cursor euros heros", "r20-eng-still-restores");
 }
 
+// ============================================================================
+// ROUND 21: Shell Variables ($VAR, ${VAR}), Regex Escapes (\w+, \s+) & LaTeX
+// ============================================================================
+void runRound21ShellVarsRegexAndLatex() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    // Shell env vars stay pure ASCII while Vietnamese right after space works normally!
+    check(telex,
+          "echo $VAR $CAR ${VAR_HAS} $var_test ddi hocj 100$ dduwowcj",
+          "echo $VAR $CAR ${VAR_HAS} $var_test đi học 100$ được",
+          "r21-shell-env-vars");
+
+    // Regex escapes (\w+, \s*, \d+, \b) & C escapes (\r\n\t) never turn '\w' into '\ư'!
+    check(telex,
+          "Bieeur thuwcs: \\w+\\s*\\d+\\r\\n\\t ",
+          "Biểu thức: \\w+\\s*\\d+\\r\\n\\t ",
+          "r21-regex-and-c-escapes");
+
+    // LaTeX commands (\bar{x}, \var, \cos, \max, \textbf{Tiếng Việt}) protect command & keep braces Vietnamese!
+    check(telex,
+          "\\textbf{Tieengs Vieetj} vowis \\bar{x} + \\cos(x) + \\var",
+          "\\textbf{Tiếng Việt} với \\bar{x} + \\cos(x) + \\var",
+          "r21-latex-commands");
+}
+
 } // namespace
 
 int main() {
@@ -577,6 +602,7 @@ int main() {
     runRound18SplitCircumflexAndQuGiPermutations();
     runRound19VietnameseCurrencyVsHexAndHashes();
     runRound20AllowForeignConsonantsOption();
+    runRound21ShellVarsRegexAndLatex();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";
