@@ -687,6 +687,37 @@ void runRound26UnikeyMacroFileCompatibility() {
     check(eng, "arch ", "https://archlinux.org/packages/?q=fcitx5 ", "r26-ukmacro-colon-with-url-eq");
 }
 
+// ============================================================================
+// ROUND 31: RFC 3629 Strict UTF-8 Decoder Hardening (Overlong, Surrogates, Truncated)
+// ============================================================================
+void runRound31Rfc3629Utf8Hardening() {
+    // 1. Valid 4-byte emoji + Vietnamese NFC round-trip
+    std::string valid = "Tiếng Việt 🚀🔥";
+    VNWIN_REQUIRE(utf32ToUtf8(utf8ToUtf32(valid)) == valid);
+
+    // 2. Truncated lead byte followed by valid ASCII 'a' MUST NOT swallow 'a'!
+    std::u32string trunc = utf8ToUtf32(std::string("\xC3" "a"));
+    VNWIN_REQUIRE(trunc.size() == 2 && trunc[0] == 0xFFFD && trunc[1] == U'a');
+
+    // 3. Overlong 2-byte '/' (0xC0 0xAF) must be rejected to U+FFFD, never decoded to '/'!
+    std::u32string overlong = utf8ToUtf32(std::string("\xC0\xAF"));
+    for (char32_t cp : overlong) {
+        VNWIN_REQUIRE(cp == 0xFFFD);
+    }
+
+    // 4. UTF-16 surrogate 0xED 0xA0 0x80 (U+D800) must be rejected to U+FFFD
+    std::u32string surr = utf8ToUtf32(std::string("\xED\xA0\x80"));
+    for (char32_t cp : surr) {
+        VNWIN_REQUIRE(cp == 0xFFFD);
+    }
+
+    // 5. Out-of-range > U+10FFFF in utf32ToUtf8 produces clean valid UTF-8 U+FFFD
+    std::u32string bad32 = {0xD800, 0x110000, U'đ'};
+    std::u32string round32 = utf8ToUtf32(utf32ToUtf8(bad32));
+    VNWIN_REQUIRE(round32.size() == 3 && round32[0] == 0xFFFD && round32[1] == 0xFFFD && round32[2] == U'đ');
+    ++g_checks;
+}
+
 } // namespace
 
 int main() {
@@ -711,6 +742,7 @@ int main() {
     runRound24SmartFilenameStemRestore();
     runRound25CustomEnglishWordList();
     runRound26UnikeyMacroFileCompatibility();
+    runRound31Rfc3629Utf8Hardening();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

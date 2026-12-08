@@ -504,6 +504,10 @@ ParsedSyllable parseSyllable(const std::u32string& w, bool allow_foreign = false
 }
 
 void appendUtf8(std::string& out, char32_t cp) {
+    // Replace invalid Unicode scalar values (UTF-16 surrogates or > U+10FFFF) with U+FFFD
+    if ((cp >= 0xD800 && cp <= 0xDFFF) || cp > 0x10FFFF) {
+        cp = 0xFFFD;
+    }
     if (cp <= 0x7F) {
         out.push_back(static_cast<char>(cp));
     } else if (cp <= 0x7FF) {
@@ -680,30 +684,61 @@ std::string utf32ToUtf8(const std::u32string& s) {
 
 std::u32string utf8ToUtf32(const std::string& s) {
     std::u32string out;
+    out.reserve(s.size());
     size_t i = 0;
+    auto isCont = [&](size_t idx) -> bool {
+        return idx < s.size() && (static_cast<uint8_t>(s[idx]) & 0xC0) == 0x80;
+    };
     while (i < s.size()) {
-        uint8_t b = static_cast<uint8_t>(s[i]);
-        char32_t cp = 0;
-        if (b < 0x80) {
-            cp = b;
+        uint8_t b0 = static_cast<uint8_t>(s[i]);
+        if (b0 < 0x80) {
+            out.push_back(b0);
             i += 1;
-        } else if ((b & 0xE0) == 0xC0 && i + 1 < s.size()) {
-            cp = ((b & 0x1F) << 6) | (static_cast<uint8_t>(s[i + 1]) & 0x3F);
-            i += 2;
-        } else if ((b & 0xF0) == 0xE0 && i + 2 < s.size()) {
-            cp = ((b & 0x0F) << 12) | ((static_cast<uint8_t>(s[i + 1]) & 0x3F) << 6) |
-                 (static_cast<uint8_t>(s[i + 2]) & 0x3F);
-            i += 3;
-        } else if ((b & 0xF8) == 0xF0 && i + 3 < s.size()) {
-            cp = ((b & 0x07) << 18) | ((static_cast<uint8_t>(s[i + 1]) & 0x3F) << 12) |
-                 ((static_cast<uint8_t>(s[i + 2]) & 0x3F) << 6) |
-                 (static_cast<uint8_t>(s[i + 3]) & 0x3F);
-            i += 4;
+        } else if ((b0 & 0xE0) == 0xC0) {
+            if (isCont(i + 1)) {
+                char32_t cp = (static_cast<char32_t>(b0 & 0x1F) << 6) |
+                              static_cast<char32_t>(static_cast<uint8_t>(s[i + 1]) & 0x3F);
+                if (cp >= 0x80) { // Reject 2-byte overlong (< 0x80)
+                    out.push_back(cp);
+                    i += 2;
+                    continue;
+                }
+            }
+            out.push_back(0xFFFD);
+            i += 1;
+        } else if ((b0 & 0xF0) == 0xE0) {
+            if (isCont(i + 1) && isCont(i + 2)) {
+                char32_t cp = (static_cast<char32_t>(b0 & 0x0F) << 12) |
+                              (static_cast<char32_t>(static_cast<uint8_t>(s[i + 1]) & 0x3F) << 6) |
+                              static_cast<char32_t>(static_cast<uint8_t>(s[i + 2]) & 0x3F);
+                // Reject 3-byte overlong (< 0x800) and UTF-16 surrogates (0xD800..0xDFFF)
+                if (cp >= 0x800 && (cp < 0xD800 || cp > 0xDFFF)) {
+                    out.push_back(cp);
+                    i += 3;
+                    continue;
+                }
+            }
+            out.push_back(0xFFFD);
+            i += 1;
+        } else if ((b0 & 0xF8) == 0xF0) {
+            if (isCont(i + 1) && isCont(i + 2) && isCont(i + 3)) {
+                char32_t cp = (static_cast<char32_t>(b0 & 0x07) << 18) |
+                              (static_cast<char32_t>(static_cast<uint8_t>(s[i + 1]) & 0x3F) << 12) |
+                              (static_cast<char32_t>(static_cast<uint8_t>(s[i + 2]) & 0x3F) << 6) |
+                              static_cast<char32_t>(static_cast<uint8_t>(s[i + 3]) & 0x3F);
+                // Reject 4-byte overlong (< 0x10000) and > U+10FFFF
+                if (cp >= 0x10000 && cp <= 0x10FFFF) {
+                    out.push_back(cp);
+                    i += 4;
+                    continue;
+                }
+            }
+            out.push_back(0xFFFD);
+            i += 1;
         } else {
-            cp = b;
+            out.push_back(0xFFFD);
             i += 1;
         }
-        out.push_back(cp);
     }
     return out;
 }
