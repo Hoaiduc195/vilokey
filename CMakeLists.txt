@@ -44,6 +44,11 @@ if(BUILD_TESTS)
     target_compile_options(test_invariants PRIVATE -Wall -Wextra)
     add_test(NAME test_invariants COMMAND test_invariants)
 
+    add_executable(test_bilingual_corpus tests/test_bilingual_corpus.cpp)
+    target_link_libraries(test_bilingual_corpus PRIVATE vn_engine)
+    target_compile_options(test_bilingual_corpus PRIVATE -Wall -Wextra)
+    add_test(NAME test_bilingual_corpus COMMAND test_bilingual_corpus)
+
     add_executable(test_benchmark tests/test_benchmark.cpp)
     target_link_libraries(test_benchmark PRIVATE vn_engine)
     target_compile_options(test_benchmark PRIVATE -Wall -Wextra)

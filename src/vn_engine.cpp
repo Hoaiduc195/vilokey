@@ -791,6 +791,7 @@ void VnEngine::reset() {
     consecutive_dots_ = 0;
     consecutive_colons_ = 0;
     force_ascii_after_scope_ = false;
+    force_ascii_after_underscore_ = false;
     next_arrow_ascii_candidate_ = false;
     pending_arrow_word_.clear();
     pending_arrow_raw_.clear();
@@ -837,6 +838,7 @@ void VnEngine::onBackspace() {
         return;
     }
     if (word_.empty()) {
+        force_ascii_after_underscore_ = false;
         pending_arrow_word_.clear();
         pending_arrow_raw_.clear();
         pending_dot_stem_word_.clear();
@@ -1677,12 +1679,29 @@ EditResult VnEngine::processChar(char ch) {
             std::u32string target = utf8ToUtf32(raw_);
             target.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
             clearWordStateOnly();
+            force_ascii_after_underscore_ = false;
+            return makeDiffResult(old_word, target);
+        }
+
+        // snake_case / SCREAMING_SNAKE_CASE identifier ("max_v", "has_value", "my_max_var", "MAX_VAR"):
+        // In Vietnamese prose, '_' is never attached to a Vietnamese word.
+        if (cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore && ch == '_' &&
+            !word_.empty() && hasActiveTransform()) {
+            std::u32string old_word = word_;
+            std::u32string target = utf8ToUtf32(raw_);
+            target.push_back(U'_');
+            clearWordStateOnly();
+            force_ascii_after_underscore_ = true;
+            pending_arrow_word_.clear();
+            pending_arrow_raw_.clear();
+            pending_dot_stem_word_.clear();
+            pending_dot_stem_raw_.clear();
             return makeDiffResult(old_word, target);
         }
 
         // Smart-case macro expansion on whitespace / sentence punctuation (never on '/' or '.' in paths/domains)
-        if (ch == ' ' || ch == ',' || ch == ';' || ch == ':' || ch == '!' || ch == '?' ||
-            ch == ')' || ch == ']' || ch == '}' ||
+        if (static_cast<unsigned char>(ch) <= ' ' || ch == ',' || ch == ';' || ch == ':' ||
+            ch == '!' || ch == '?' || ch == ')' || ch == ']' || ch == '}' ||
             (ch == '.' && raw_ != "www" && raw_ != "WWW")) {
             std::u32string macro_exp;
             if (tryExpandMacro(macro_exp)) {
@@ -1762,8 +1781,8 @@ EditResult VnEngine::processChar(char ch) {
             keep_shell_var = false;
         }
 
-        if (ch == ' ' || ch == ',' || ch == ';' || ch == '"' || ch == '\'' ||
-            ch == '`' || ch == ')' || ch == ']' || ch == '}' || ch == '>') {
+        if (static_cast<unsigned char>(ch) <= ' ' || ch == ',' || ch == ';' || ch == '"' ||
+            ch == '\'' || ch == '`' || ch == ')' || ch == ']' || ch == '}' || ch == '>') {
             keep_path_mode = false;
             keep_cli_flag = false;
         } else {
@@ -1782,6 +1801,7 @@ EditResult VnEngine::processChar(char ch) {
         }
 
         bool after_bs = (ch == '\\' && cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore);
+        bool after_us = (ch == '_' && cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore);
 
         if (cfg_.auto_restore && !word_.empty() && hasActiveTransform() &&
             (isCustomEnglishWord() || (cfg_.spell_check && !isCompleteVietnameseSyllable(word_)))) {
@@ -1796,6 +1816,7 @@ EditResult VnEngine::processChar(char ch) {
             in_shell_var_ = keep_shell_var;
             force_ascii_after_backslash_ = after_bs;
             force_ascii_after_scope_ = is_scope_op;
+            force_ascii_after_underscore_ = after_us;
             next_arrow_ascii_candidate_ = is_member_arrow;
             consecutive_hyphens_ = next_hyphens;
             consecutive_dots_ = next_dots;
@@ -1816,6 +1837,7 @@ EditResult VnEngine::processChar(char ch) {
         in_shell_var_ = keep_shell_var;
         force_ascii_after_backslash_ = after_bs;
         force_ascii_after_scope_ = is_scope_op;
+        force_ascii_after_underscore_ = after_us;
         next_arrow_ascii_candidate_ = is_member_arrow;
         consecutive_hyphens_ = next_hyphens;
         consecutive_dots_ = next_dots;
@@ -1863,10 +1885,11 @@ EditResult VnEngine::processChar(char ch) {
     bool is_digit = (ch >= '0' && ch <= '9');
 
     // File extension / property / domain after '<2+ ASCII letters>.' starting with lowercase,
-    // email domain after '@', filesystem path / URL segment, '--long-flag', '$SHELL_VAR', '\escape', '::scope', or '->member':
+    // email domain after '@', filesystem path / URL segment, '--long-flag', '$SHELL_VAR', '\escape', '::scope', 'snake_case', or '->member':
     if (word_.empty()) {
         if (in_path_or_url_ || in_cli_long_flag_ || in_shell_var_ ||
-            force_ascii_after_backslash_ || force_ascii_after_scope_ || force_ascii_after_at_ ||
+            force_ascii_after_backslash_ || force_ascii_after_scope_ ||
+            force_ascii_after_underscore_ || force_ascii_after_at_ ||
             ((next_dot_ascii_candidate_ || next_arrow_ascii_candidate_) && (ch >= 'a' && ch <= 'z'))) {
             escape_locked_ = true;
         }
@@ -1875,6 +1898,7 @@ EditResult VnEngine::processChar(char ch) {
         force_ascii_after_at_ = false;
         force_ascii_after_backslash_ = false;
         force_ascii_after_scope_ = false;
+        force_ascii_after_underscore_ = false;
     }
 
     // Once user explicitly escaped a Telex/VNI sequence in this word, pass remaining chars literally
