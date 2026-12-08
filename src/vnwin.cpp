@@ -295,6 +295,17 @@ void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
         return;
     }
 
+    // EVKey-style instant word-restore hotkey (checked before Ctrl/Alt shortcut reset
+    // so users can also bind Alt+<key> or Ctrl+Alt+<key> if desired).
+    if (key.checkKeyList(*config_.restoreWordKeys)) {
+        EditResult restored = state->engine().restoreCurrentWord();
+        if (restored.handled) {
+            keyEvent.filterAndAccept();
+            applyEdit(ic, state, restored);
+            return;
+        }
+    }
+
     // Ignore shortcuts (Ctrl, Alt, Super, Hyper, Meta) and reset current word buffer
     if (key.states().testAny(fcitx::KeyStates{fcitx::KeyState::Ctrl,
                                               fcitx::KeyState::Alt,

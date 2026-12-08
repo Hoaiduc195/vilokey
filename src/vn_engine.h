@@ -57,6 +57,10 @@ public:
     // Restores an incomplete transformed word back to raw_ without appending a delimiter, then resets.
     EditResult flushWordBreak();
 
+    // Manually restore the currently-typed Vietnamese word back to its raw ASCII keystrokes
+    // (EVKey-style instant restore key) and lock further transformations for the remainder of the word.
+    EditResult restoreCurrentWord();
+
     // Notify engine that Backspace was pressed (1 codepoint deleted by app).
     void onBackspace();
 

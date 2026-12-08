@@ -1335,6 +1335,22 @@ EditResult VnEngine::flushWordBreak() {
     return {};
 }
 
+EditResult VnEngine::restoreCurrentWord() {
+    if (word_.empty() || !hasActiveTransform()) {
+        return {};
+    }
+    std::u32string old_word = word_;
+    std::u32string raw32 = utf8ToUtf32(raw_);
+    if (old_word == raw32) {
+        return {};
+    }
+    word_ = raw32;
+    quick_consonant_used_ = false;
+    standalone_w_active_ = false;
+    escape_locked_ = true;
+    return makeDiffResult(old_word, word_);
+}
+
 EditResult VnEngine::processChar(char ch) {
     // Optional bracket shortcut ('[' -> 'ư', ']' -> 'ơ') in Telex mode
     if (cfg_.bracket_shortcut && cfg_.method == InputMethod::Telex &&

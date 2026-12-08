@@ -344,6 +344,25 @@ int main() {
         VNWIN_REQUIRE(win_b.textUtf8() == "toans");
     }
 
-    std::cout << "All 8 live Fcitx5 runtime integration scenarios passed!\n";
+    // 9. Round 9: Shift+Escape Instant Word-Restore Hotkey ("rút" -> "rust", "bể" -> "beer")
+    {
+        MockAppInputContext editor_ic(ic_mgr, "code", MockAppKind::WaylandNativeEditor);
+        editor_ic.typeAscii(engine, entry, "rust");
+        VNWIN_REQUIRE(editor_ic.textUtf8() == "rút");
+        // Press Shift+Escape -> instantly reverts "rút" to "rust" and locks ASCII for remaining word
+        fcitx::Key shift_esc(FcitxKey_Escape, fcitx::KeyStates{fcitx::KeyState::Shift});
+        fcitx::KeyEvent rev_ev(&editor_ic, shift_esc, false);
+        engine.keyEvent(entry, rev_ev);
+        VNWIN_REQUIRE(rev_ev.filtered());
+        VNWIN_REQUIRE(editor_ic.textUtf8() == "rust");
+
+        // Pressing Shift+Escape when buffer is empty is NOT filtered (passes through to app)
+        editor_ic.typeAscii(engine, entry, " ");
+        fcitx::KeyEvent pass_ev(&editor_ic, shift_esc, false);
+        engine.keyEvent(entry, pass_ev);
+        VNWIN_REQUIRE(!pass_ev.filtered());
+    }
+
+    std::cout << "All 9 live Fcitx5 runtime integration scenarios passed!\n";
     return 0;
 }

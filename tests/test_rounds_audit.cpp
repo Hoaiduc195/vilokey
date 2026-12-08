@@ -336,6 +336,45 @@ void runRound8QuickTelexAndQuickConsonants() {
     check(qsc, "windows ", "windows ", "r8-qsc-eng-windows-restore");
 }
 
+// ============================================================================
+// ROUND 9: EVKey Instant Word-Restore ("tét" -> "test", "bể" -> "beer", "rút" -> "rust")
+// ============================================================================
+void runRound9ManualWordRestore() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    auto simWithRestoreChar = [&](const std::string& keys) {
+        telex.reset();
+        std::u32string screen;
+        for (char ch : keys) {
+            EditResult res = (ch == '\x1B') ? telex.restoreCurrentWord() : telex.processChar(ch);
+            if (!res.handled) {
+                if (ch != '\x1B') screen.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
+            } else {
+                VNWIN_REQUIRE(res.delete_count <= screen.size());
+                VNWIN_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
+                screen.resize(screen.size() - res.delete_count);
+                screen.append(utf8ToUtf32(res.commit_text));
+            }
+        }
+        return utf32ToUtf8(screen);
+    };
+
+    // '\x1B' simulates pressing Shift+Escape instant restore hotkey:
+    VNWIN_REQUIRE(simWithRestoreChar("test\x1B ") == "test ");
+    VNWIN_REQUIRE(simWithRestoreChar("beer\x1B ") == "beer ");
+    VNWIN_REQUIRE(simWithRestoreChar("rust\x1B-analyzer ") == "rust-analyzer ");
+    VNWIN_REQUIRE(simWithRestoreChar("car\x1Bs ") == "cars ");
+    VNWIN_REQUIRE(simWithRestoreChar("hair\x1B ") == "hair ");
+    // When word is pure ASCII or empty, restoreCurrentWord() returns handled == false
+    telex.reset();
+    VNWIN_REQUIRE(!telex.restoreCurrentWord().handled);
+    telex.processChar('g');
+    telex.processChar('i');
+    telex.processChar('t');
+    VNWIN_REQUIRE(!telex.restoreCurrentWord().handled);
+    ++g_checks;
+}
+
 } // namespace
 
 int main() {
@@ -346,6 +385,7 @@ int main() {
     runRound6AllCapsBackspaceAndCaseHelpers();
     runRound7SmartCaseMacros();
     runRound8QuickTelexAndQuickConsonants();
+    runRound9ManualWordRestore();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

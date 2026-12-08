@@ -63,6 +63,11 @@ FCITX_CONFIGURATION(
         "Macros",
         _("Macro Definitions (key=expansion, Smart Case)"),
         {"vn=Việt Nam", "ko=không", "dc=được", "tphcm=Thành phố Hồ Chí Minh"}};
+    fcitx::Option<fcitx::KeyList> restoreWordKeys{
+        this,
+        "RestoreWordKeys",
+        _("Instant Word-Restore Hotkey (Khôi phục từ đang gõ về Tiếng Anh)"),
+        {fcitx::Key("Shift+Escape")}};
     fcitx::OptionWithAnnotation<OutputMode, OutputModeI18NAnnotation> outputMode{
         this, "OutputMode", _("No-Preedit Output Mode"), OutputMode::Auto};
     fcitx::Option<int, fcitx::IntConstrain> backspaceDelayMs{
