@@ -626,7 +626,7 @@ void VnEngine::setConfig(const EngineConfig& cfg) {
     cfg_ = cfg;
 }
 
-void VnEngine::reset() {
+void VnEngine::clearWordStateOnly() {
     word_.clear();
     raw_.clear();
     standalone_w_active_ = false;
@@ -637,13 +637,22 @@ void VnEngine::reset() {
     quick_consonant_used_ = false;
 }
 
+void VnEngine::reset() {
+    clearWordStateOnly();
+    in_backtick_code_ = false;
+    backtick_fence_len_ = 0;
+    backtick_closing_run_ = 0;
+    in_opening_backticks_ = false;
+    last_char_toggled_backtick_ = false;
+}
+
 std::string VnEngine::currentWordUtf8() const {
     return utf32ToUtf8(word_);
 }
 
 void VnEngine::syncRawAfterBackspace(char32_t deleted_cp) {
     if (word_.empty()) {
-        reset();
+        clearWordStateOnly();
         return;
     }
 
@@ -673,9 +682,17 @@ void VnEngine::syncRawAfterBackspace(char32_t deleted_cp) {
 
 void VnEngine::onBackspace() {
     if (word_.empty()) {
-        reset();
+        if (last_char_toggled_backtick_) {
+            in_backtick_code_ = !in_backtick_code_;
+            backtick_fence_len_ = in_backtick_code_ ? 1 : 0;
+            backtick_closing_run_ = 0;
+            in_opening_backticks_ = false;
+            last_char_toggled_backtick_ = false;
+        }
+        clearWordStateOnly();
         return;
     }
+    last_char_toggled_backtick_ = false;
     char32_t deleted = word_.back();
     word_.pop_back();
     syncRawAfterBackspace(deleted);
@@ -1352,6 +1369,52 @@ EditResult VnEngine::restoreCurrentWord() {
 }
 
 EditResult VnEngine::processChar(char ch) {
+    // Track Markdown backtick code spans (`inline code` or ```fenced```) when code_smart_context is enabled
+    if (cfg_.code_smart_context) {
+        if (ch == '`') {
+            EditResult pending_res;
+            if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
+                hasActiveTransform() && !isCompleteVietnameseSyllable(word_)) {
+                std::u32string old_word = word_;
+                std::u32string target = utf8ToUtf32(raw_);
+                target.push_back(U'`');
+                pending_res = makeDiffResult(old_word, target);
+            }
+            clearWordStateOnly();
+
+            if (!in_backtick_code_) {
+                in_backtick_code_ = true;
+                in_opening_backticks_ = true;
+                backtick_fence_len_ = 1;
+                backtick_closing_run_ = 0;
+                last_char_toggled_backtick_ = true;
+            } else if (in_opening_backticks_) {
+                ++backtick_fence_len_;
+                last_char_toggled_backtick_ = false;
+            } else {
+                ++backtick_closing_run_;
+                if (backtick_closing_run_ >= backtick_fence_len_) {
+                    in_backtick_code_ = false;
+                    backtick_fence_len_ = 0;
+                    backtick_closing_run_ = 0;
+                    last_char_toggled_backtick_ = true;
+                } else {
+                    last_char_toggled_backtick_ = false;
+                }
+            }
+            return pending_res;
+        }
+
+        last_char_toggled_backtick_ = false;
+        if (in_backtick_code_) {
+            in_opening_backticks_ = false;
+            backtick_closing_run_ = 0;
+            // Bypass all Vietnamese transformations inside `...` code spans!
+            clearWordStateOnly();
+            return {};
+        }
+    }
+
     // Optional bracket shortcut ('[' -> 'ư', ']' -> 'ơ') in Telex mode
     if (cfg_.bracket_shortcut && cfg_.method == InputMethod::Telex &&
         (ch == '[' || ch == ']' || ch == '{' || ch == '}')) {
@@ -1364,6 +1427,18 @@ EditResult VnEngine::processChar(char ch) {
 
     // Word boundary (space, punctuation, symbols): validate complete syllable & auto-restore if needed
     if (!isWordChar(ch)) {
+        // Function-call / array-subscript code context ("max(", "cos(", "pow(", "now(", "test(", "var[0]"):
+        // In Vietnamese prose, '(' and '[' are preceded by a space, never glued directly onto an accented word.
+        if (cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore &&
+            (ch == '(' || (ch == '[' && !cfg_.bracket_shortcut)) &&
+            !word_.empty() && hasActiveTransform()) {
+            std::u32string old_word = word_;
+            std::u32string target = utf8ToUtf32(raw_);
+            target.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
+            clearWordStateOnly();
+            return makeDiffResult(old_word, target);
+        }
+
         // Smart-case macro expansion on whitespace / sentence punctuation (never on '/' or '.' in paths/domains)
         if (ch == ' ' || ch == ',' || ch == ';' || ch == ':' || ch == '!' || ch == '?' ||
             ch == ')' || ch == ']' || ch == '}' ||
@@ -1372,7 +1447,7 @@ EditResult VnEngine::processChar(char ch) {
             if (tryExpandMacro(macro_exp)) {
                 std::u32string old_word = word_;
                 macro_exp.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
-                reset();
+                clearWordStateOnly();
                 return makeDiffResult(old_word, macro_exp);
             }
         }
@@ -1383,7 +1458,7 @@ EditResult VnEngine::processChar(char ch) {
             std::u32string old_word = word_;
             std::u32string target = utf8ToUtf32(raw_);
             target.push_back(U'.');
-            reset();
+            clearWordStateOnly();
             next_dot_ascii_candidate_ = true;
             return makeDiffResult(old_word, target);
         }
@@ -1414,13 +1489,13 @@ EditResult VnEngine::processChar(char ch) {
             std::u32string old_word = word_;
             std::u32string target = utf8ToUtf32(raw_);
             target.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
-            reset();
+            clearWordStateOnly();
             if (ch == '.') next_dot_ascii_candidate_ = true;
             if (ch == '@') force_ascii_after_at_ = true;
             in_path_or_url_ = keep_path_mode;
             return makeDiffResult(old_word, target);
         }
-        reset();
+        clearWordStateOnly();
         if (prev_was_pure_ascii_ident) next_dot_ascii_candidate_ = true;
         if (ch == '@') force_ascii_after_at_ = true;
         in_path_or_url_ = keep_path_mode;

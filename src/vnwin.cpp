@@ -96,6 +96,7 @@ EngineConfig VnWinEngine::makeEngineConfig() const {
     cfg.free_tone_marking = *config_.freeToneMarking;
     cfg.spell_check = *config_.spellCheck;
     cfg.auto_restore = *config_.autoRestore;
+    cfg.code_smart_context = *config_.codeSmartContext;
     cfg.standalone_w = *config_.standaloneW;
     cfg.bracket_shortcut = *config_.bracketShortcut;
     cfg.quick_telex = *config_.quickTelex;

@@ -375,6 +375,40 @@ void runRound9ManualWordRestore() {
     ++g_checks;
 }
 
+// ============================================================================
+// ROUND 10: Smart Code Context (`inline code` backticks & func( / arr[ restore)
+// ============================================================================
+void runRound10MarkdownBackticksAndCodeCalls() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    // 1. Inline Markdown backticks `...` auto-bypass Vietnamese inside backticks and resume right after!
+    check(telex,
+          "Hayx chayj leenhj `cargo test` hoawcj `tar -xvf test.tar` vaf suwar bieens `var` nhes!",
+          "Hãy chạy lệnh `cargo test` hoặc `tar -xvf test.tar` và sửa biến `var` nhé!",
+          "r10-inline-backticks");
+
+    // 2. Triple fenced backticks ```...```
+    check(telex,
+          "Code maaux: ```let var = max(car, bar);``` chayj raats nhanh!",
+          "Code mẫu: ```let var = max(car, bar);``` chạy rất nhanh!",
+          "r10-triple-backticks");
+
+    // 3. Typing '`' accidentally and pressing Backspace cancels backtick mode cleanly
+    check(telex, "`\btieengs Vieetj", "tiếng Việt", "r10-backtick-backspace-cancel");
+
+    // 4. Function calls & array subscripts outside backticks ("max(a, b)", "cos(x)", "pow(x, 2)", "now()", "var[0]")
+    check(telex,
+          "Goi hamf max(a, b) + cos(x) + pow(y, 2) + now() + test() + var[0] + row[i]",
+          "Goi hàm max(a, b) + cos(x) + pow(y, 2) + now() + test() + var[0] + row[i]",
+          "r10-func-calls-and-arrays");
+
+    // 5. Normal Vietnamese parentheses WITH a space before '(' stay 100% Vietnamese!
+    check(telex,
+          "Haf Nooij (Vieetj Nam) cos phoos coor (raats ddepj)",
+          "Hà Nội (Việt Nam) có phố cổ (rất đẹp)",
+          "r10-vn-parens-with-space");
+}
+
 } // namespace
 
 int main() {
@@ -386,6 +420,7 @@ int main() {
     runRound7SmartCaseMacros();
     runRound8QuickTelexAndQuickConsonants();
     runRound9ManualWordRestore();
+    runRound10MarkdownBackticksAndCodeCalls();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

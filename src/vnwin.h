@@ -46,6 +46,11 @@ FCITX_CONFIGURATION(
         this, "SpellCheck", _("Vietnamese Spell Check (Kiểm tra chính tả)"), true};
     fcitx::Option<bool> autoRestore{
         this, "AutoRestore", _("Auto-Restore English Words (windows, arch, bash...)"), true};
+    fcitx::Option<bool> codeSmartContext{
+        this,
+        "CodeSmartContext",
+        _("Smart Code Context (bypass `inline code` backticks & restore func( / arr[ calls)"),
+        true};
     fcitx::Option<bool> standaloneW{
         this, "StandaloneW", _("Telex: Allow Standalone 'w' -> 'ư'"), true};
     fcitx::Option<bool> bracketShortcut{

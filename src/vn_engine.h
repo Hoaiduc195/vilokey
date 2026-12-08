@@ -28,6 +28,7 @@ struct EngineConfig {
     bool quick_telex = false;       // Telex: cc->ch, gg->gi, kk->kh, nn->ng, pp->ph, qq->qu, tt->th, uu->ư
     bool quick_start_consonant = false; // f->ph, j->gi, w->qu at word start
     bool quick_end_consonant = false;   // g->ng, h->nh, k->c at word end
+    bool code_smart_context = true;     // bypass inline `code` backticks & auto-restore func( / arr[ calls
     bool enable_macro = false;      // UniKey/EVKey text expansion macros
     std::vector<MacroEntry> macros = {};
 };
@@ -95,6 +96,14 @@ private:
     bool in_path_or_url_ = false;
     // True when a quick-consonant expansion (e.g. f->ph, g->ng, cc->ch) modified pure-ASCII letters in word_.
     bool quick_consonant_used_ = false;
+    // Markdown inline/fenced backtick code span tracking (`...` or ```...```)
+    bool in_backtick_code_ = false;
+    int backtick_fence_len_ = 0;
+    int backtick_closing_run_ = 0;
+    bool in_opening_backticks_ = false;
+    bool last_char_toggled_backtick_ = false;
+
+    void clearWordStateOnly();
 
     bool hasActiveTransform() const {
         return hasVietnameseChars(word_) || quick_consonant_used_;
