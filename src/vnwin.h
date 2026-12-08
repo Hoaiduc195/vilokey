@@ -9,11 +9,13 @@
 #include <fcitx-utils/event.h>
 #include <fcitx-utils/i18n.h>
 #include <fcitx-utils/trackableobject.h>
+#include <fcitx/action.h>
 #include <fcitx/addonfactory.h>
 #include <fcitx/addonmanager.h>
 #include <fcitx/inputcontextproperty.h>
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/instance.h>
+#include <fcitx/menu.h>
 
 #include <memory>
 #include <string>
@@ -188,7 +190,20 @@ private:
     VnWinConfig config_;
     fcitx::FactoryFor<VnWinState> factory_;
 
+    // Windows UniKey/EVKey-style system tray quick-toggle menu actions
+    fcitx::SimpleAction rootMenuAction_;
+    fcitx::Menu trayMenu_;
+    fcitx::SimpleAction toggleSubModeAction_;
+    fcitx::SimpleAction toggleMethodAction_;
+    fcitx::SimpleAction toggleModernToneAction_;
+    fcitx::SimpleAction toggleAutoRestoreAction_;
+    fcitx::SimpleAction toggleMacroAction_;
+    std::vector<fcitx::ScopedConnection> signalConns_;
+
     EngineConfig makeEngineConfig() const;
+    void propagateConfigToContexts();
+    void initTrayActions();
+    void syncTrayActions(fcitx::InputContext* ic);
     bool isExcludedApp(fcitx::InputContext* ic) const;
     bool isDefaultEnglishApp(fcitx::InputContext* ic) const;
     bool isEffectiveEnglishMode(fcitx::InputContext* ic) const;

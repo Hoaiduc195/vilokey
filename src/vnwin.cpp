@@ -5,6 +5,7 @@
 #include <fcitx-utils/standardpath.h>
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputpanel.h>
+#include <fcitx/statusarea.h>
 #include <fcitx/surroundingtext.h>
 #include <fcitx/userinterfacemanager.h>
 
@@ -122,6 +123,7 @@ VnWinEngine::VnWinEngine(fcitx::Instance* instance)
       }) {
     reloadConfig();
     instance_->inputContextManager().registerProperty("vnwinState", &factory_);
+    initTrayActions();
 }
 
 EngineConfig VnWinEngine::makeEngineConfig() const {
@@ -168,6 +170,124 @@ EngineConfig VnWinEngine::makeEngineConfig() const {
     return cfg;
 }
 
+void VnWinEngine::propagateConfigToContexts() {
+    EngineConfig cfg = makeEngineConfig();
+    instance_->inputContextManager().foreach([&cfg, this](fcitx::InputContext* ic) {
+        if (auto* st = ic->propertyFor(&factory_)) {
+            st->engine().setConfig(cfg);
+        }
+        syncTrayActions(ic);
+        return true;
+    });
+}
+
+void VnWinEngine::initTrayActions() {
+    auto* ui = &instance_->userInterfaceManager();
+
+    ui->registerAction("vnwin-menu", &rootMenuAction_);
+    ui->registerAction("vnwin-toggle-vn-en", &toggleSubModeAction_);
+    ui->registerAction("vnwin-toggle-method", &toggleMethodAction_);
+    ui->registerAction("vnwin-toggle-modern-tone", &toggleModernToneAction_);
+    ui->registerAction("vnwin-toggle-auto-restore", &toggleAutoRestoreAction_);
+    ui->registerAction("vnwin-toggle-macro", &toggleMacroAction_);
+
+    toggleModernToneAction_.setCheckable(true);
+    toggleAutoRestoreAction_.setCheckable(true);
+    toggleMacroAction_.setCheckable(true);
+
+    trayMenu_.addAction(&toggleSubModeAction_);
+    trayMenu_.addAction(&toggleMethodAction_);
+    trayMenu_.addAction(&toggleModernToneAction_);
+    trayMenu_.addAction(&toggleAutoRestoreAction_);
+    trayMenu_.addAction(&toggleMacroAction_);
+    rootMenuAction_.setMenu(&trayMenu_);
+
+    signalConns_.push_back(toggleSubModeAction_.connect<fcitx::SimpleAction::Activated>(
+        [this](fcitx::InputContext* ic) {
+            if (!ic) return;
+            if (auto* st = ic->propertyFor(&factory_)) {
+                st->setEnglishSubMode(!st->englishSubMode());
+            }
+            syncTrayActions(ic);
+            instance_->userInterfaceManager().update(
+                fcitx::UserInterfaceComponent::StatusArea, ic);
+        }));
+
+    signalConns_.push_back(toggleMethodAction_.connect<fcitx::SimpleAction::Activated>(
+        [this](fcitx::InputContext* ic) {
+            InputMethod next = (*config_.inputMethod == InputMethod::Telex)
+                                   ? InputMethod::Vni
+                                   : InputMethod::Telex;
+            config_.inputMethod.setValue(next);
+            fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
+            propagateConfigToContexts();
+            if (ic) {
+                instance_->userInterfaceManager().update(
+                    fcitx::UserInterfaceComponent::StatusArea, ic);
+            }
+        }));
+
+    signalConns_.push_back(toggleModernToneAction_.connect<fcitx::SimpleAction::Activated>(
+        [this](fcitx::InputContext*) {
+            config_.modernTone.setValue(!*config_.modernTone);
+            fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
+            propagateConfigToContexts();
+        }));
+
+    signalConns_.push_back(toggleAutoRestoreAction_.connect<fcitx::SimpleAction::Activated>(
+        [this](fcitx::InputContext*) {
+            config_.autoRestore.setValue(!*config_.autoRestore);
+            fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
+            propagateConfigToContexts();
+        }));
+
+    signalConns_.push_back(toggleMacroAction_.connect<fcitx::SimpleAction::Activated>(
+        [this](fcitx::InputContext*) {
+            config_.enableMacro.setValue(!*config_.enableMacro);
+            fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
+            propagateConfigToContexts();
+        }));
+
+    syncTrayActions(nullptr);
+}
+
+void VnWinEngine::syncTrayActions(fcitx::InputContext* ic) {
+    bool is_en = ic ? isEffectiveEnglishMode(ic) : false;
+    bool is_vni = (*config_.inputMethod == InputMethod::Vni);
+
+    rootMenuAction_.setIcon(is_en ? "fcitx-vnwin-en" : "fcitx-vnwin");
+    rootMenuAction_.setShortText(
+        is_en ? _("VNWin: English (EN)")
+              : (is_vni ? _("VNWin: Tiếng Việt (VNI)") : _("VNWin: Tiếng Việt (Telex)")));
+
+    toggleSubModeAction_.setIcon(is_en ? "fcitx-vnwin-en" : "fcitx-vnwin");
+    toggleSubModeAction_.setShortText(
+        is_en ? _("Chế độ cửa sổ: Tiếng Anh -> Bấm để bật Tiếng Việt")
+              : _("Chế độ cửa sổ: Tiếng Việt -> Bấm để tạm sang Tiếng Anh"));
+
+    toggleMethodAction_.setShortText(
+        is_vni ? _("Kiểu gõ hiện tại: VNI (Bấm để đổi sang Telex)")
+               : _("Kiểu gõ hiện tại: Telex (Bấm để đổi sang VNI)"));
+
+    toggleModernToneAction_.setShortText(_("Đặt dấu kiểu mới (hoà, thuỷ)"));
+    toggleModernToneAction_.setChecked(*config_.modernTone);
+
+    toggleAutoRestoreAction_.setShortText(_("Tự khôi phục từ Tiếng Anh (Auto-Restore)"));
+    toggleAutoRestoreAction_.setChecked(*config_.autoRestore);
+
+    toggleMacroAction_.setShortText(_("Bật Gõ tắt (Macro)"));
+    toggleMacroAction_.setChecked(*config_.enableMacro);
+
+    if (ic) {
+        rootMenuAction_.update(ic);
+        toggleSubModeAction_.update(ic);
+        toggleMethodAction_.update(ic);
+        toggleModernToneAction_.update(ic);
+        toggleAutoRestoreAction_.update(ic);
+        toggleMacroAction_.update(ic);
+    }
+}
+
 void VnWinEngine::reloadConfig() {
     fcitx::readAsIni(config_, "conf/vnwin.conf");
 }
@@ -175,13 +295,7 @@ void VnWinEngine::reloadConfig() {
 void VnWinEngine::setConfig(const fcitx::RawConfig& config) {
     config_.load(config, true);
     fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
-    EngineConfig cfg = makeEngineConfig();
-    instance_->inputContextManager().foreach([&cfg, this](fcitx::InputContext* ic) {
-        if (auto* st = ic->propertyFor(&factory_)) {
-            st->engine().setConfig(cfg);
-        }
-        return true;
-    });
+    propagateConfigToContexts();
 }
 
 bool VnWinEngine::isExcludedApp(fcitx::InputContext* ic) const {
@@ -294,6 +408,8 @@ void VnWinEngine::activate(const fcitx::InputMethodEntry&,
         st->engine().setConfig(makeEngineConfig());
         st->resetEngineState();
     }
+    syncTrayActions(ic);
+    ic->statusArea().addAction(fcitx::StatusGroup::InputMethod, &rootMenuAction_);
 }
 
 void VnWinEngine::deactivate(const fcitx::InputMethodEntry&,
@@ -393,6 +509,7 @@ void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
         (keyEvent.rawKey().checkKeyList(*config_.toggleVnEnKeys) ||
          keyEvent.key().checkKeyList(*config_.toggleVnEnKeys))) {
         state->setEnglishSubMode(!state->englishSubMode());
+        syncTrayActions(ic);
         instance_->userInterfaceManager().update(
             fcitx::UserInterfaceComponent::StatusArea, ic);
         keyEvent.filterAndAccept();
