@@ -71,6 +71,11 @@ private:
     // Bitmask / flag when user explicitly escaped a Telex/VNI transformation via double key;
     // suppresses re-applying transformations until word reset.
     bool escape_locked_ = false;
+    // Set after '<2+ ASCII letters>.' or '@' so file extensions (.conf, .tar, .bar) and email hosts stay ASCII.
+    bool next_dot_ascii_candidate_ = false;
+    bool force_ascii_after_at_ = false;
+    // Active while typing a filesystem path (/var/log, ~/.config/..., ./...) or URL (https://...) until whitespace/delimiter.
+    bool in_path_or_url_ = false;
 
     EditResult makeDiffResult(const std::u32string& old_word, const std::u32string& new_word);
 

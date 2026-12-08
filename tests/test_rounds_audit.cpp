@@ -109,10 +109,60 @@ void runRound1CasingAndIdentifiers() {
     }
 }
 
+// ============================================================================
+// ROUND 2: Literary Text, URLs ("www."), Config Paths (.conf/.tar), Emails, Markdown
+// ============================================================================
+void runRound2LiteratureUrlsPathsAndMarkdown() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    // 1. Classical Vietnamese poetry (Truyện Kiều - Nguyễn Du)
+    check(telex,
+          "Trawm nawm trong coix nguowif ta, chuwx taif chuwx meenhj kheos laf ghets nhau. "
+          "Trair qua mootj cuoocj beer daau, nhuwxng ddieeuf troong thaays maf ddau ddowsn lofng.",
+          "Trăm năm trong cõi người ta, chữ tài chữ mệnh khéo là ghét nhau. "
+          "Trải qua một cuộc bể dâu, những điều trông thấy mà đau đớn lòng.",
+          "r2-truyen-kieu");
+
+    // 2. Vietnamese slash pairs & numbered lists without spaces (must STAY Vietnamese!)
+    check(telex, "anh/chij, oong/baf, baatj/tawts, xuaats/nhaapj",
+          "anh/chị, ông/bà, bật/tắt, xuất/nhập", "r2-vn-slashes");
+    check(telex, "1.ddi hocj 2.awn cowm", "1.đi học 2.ăn cơm", "r2-numbered-list-nospace");
+    check(telex, "ddi hocj.veef nhaf", "đi học.về nhà", "r2-vn-period-nospace");
+    check(telex, "ok.DDi thooi", "ok.Đi thôi", "r2-ascii-period-upper-vn");
+
+    // 3. Smart URL "www." restore vs deliberate "ww " escape
+    check(telex, "ww ", "w ", "r2-ww-space");
+    check(telex, "www.archlinux.org ", "www.archlinux.org ", "r2-www-url-1");
+    check(telex, "www.google.com.vn ", "www.google.com.vn ", "r2-www-url-2");
+    check(telex, "WWW.GITHUB.COM ", "WWW.GITHUB.COM ", "r2-WWW-url-upper");
+    check(telex, "https://wiki.archlinux.org/title/Fcitx5 ",
+          "https://wiki.archlinux.org/title/Fcitx5 ", "r2-https-url");
+
+    // 4. Linux config files (.conf, .tar, .bar, .has), Paths (/var/log, ~/..., ./...) & Emails / Git SSH URLs
+    check(telex, "/etc/pacman.conf", "/etc/pacman.conf", "r2-pacman-conf");
+    check(telex, "/var/log/pacman.log /etc/conf.d/fcitx5 ./conf/var",
+          "/var/log/pacman.log /etc/conf.d/fcitx5 ./conf/var", "r2-unix-paths");
+    check(telex, "~/.config/hypr/hyprland.conf", "~/.config/hypr/hyprland.conf", "r2-hypr-conf");
+    check(telex, "~/.config/fcitx5/conf/vnwin.conf", "~/.config/fcitx5/conf/vnwin.conf", "r2-vnwin-conf");
+    check(telex, "makepkg.conf resolv.conf xorg.conf", "makepkg.conf resolv.conf xorg.conf", "r2-multi-conf");
+    check(telex, "backup.tar.gz app.war foo.bar obj.has",
+          "backup.tar.gz app.war foo.bar obj.has", "r2-extensions");
+    check(telex, "hoaiduc@cor.vn admin@var.org", "hoaiduc@cor.vn admin@var.org", "r2-emails");
+    check(telex, "git@github.com:user/fcitx5-vnwin.git",
+          "git@github.com:user/fcitx5-vnwin.git", "r2-git-ssh");
+
+    // 5. Markdown mixed Vietnamese + inline code + links
+    check(telex,
+          "**Tieengs Vieetj** *muwowtj maf* treen `pacman.conf` vaf [Arch Linux](www.archlinux.org)!",
+          "**Tiếng Việt** *mượt mà* trên `pacman.conf` và [Arch Linux](www.archlinux.org)!",
+          "r2-markdown");
+}
+
 } // namespace
 
 int main() {
     runRound1CasingAndIdentifiers();
+    runRound2LiteratureUrlsPathsAndMarkdown();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

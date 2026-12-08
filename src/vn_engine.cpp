@@ -570,6 +570,9 @@ void VnEngine::reset() {
     raw_.clear();
     standalone_w_active_ = false;
     escape_locked_ = false;
+    next_dot_ascii_candidate_ = false;
+    force_ascii_after_at_ = false;
+    in_path_or_url_ = false;
 }
 
 std::string VnEngine::currentWordUtf8() const {
@@ -1124,15 +1127,53 @@ EditResult VnEngine::processChar(char ch) {
 
     // Word boundary (space, punctuation, symbols): validate complete syllable & auto-restore if needed
     if (!isWordChar(ch)) {
+        // Smart URL "www." restore: typing 3 'w's followed by '.' ("www.archlinux.org", "www.google.com")
+        if (ch == '.' && cfg_.spell_check && cfg_.auto_restore &&
+            (raw_ == "www" || raw_ == "WWW") && word_.size() == 2) {
+            std::u32string old_word = word_;
+            std::u32string target = utf8ToUtf32(raw_);
+            target.push_back(U'.');
+            reset();
+            next_dot_ascii_candidate_ = true;
+            return makeDiffResult(old_word, target);
+        }
+
+        // Check if preceding token was >= 2 pure ASCII letters followed by '.' (e.g. "pacman.conf", "archive.tar")
+        bool prev_was_pure_ascii_ident = false;
+        if (ch == '.' && cfg_.spell_check && cfg_.auto_restore &&
+            word_.size() >= 2 && !hasVietnameseChars(word_)) {
+            size_t alpha_cnt = 0;
+            for (char32_t c : word_) {
+                if ((c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z')) ++alpha_cnt;
+            }
+            prev_was_pure_ascii_ident = (alpha_cnt >= 2);
+        }
+
+        bool was_empty_word = word_.empty();
+        bool keep_path_mode = in_path_or_url_;
+        if (ch == ' ' || ch == ',' || ch == ';' || ch == '"' || ch == '\'' ||
+            ch == '`' || ch == ')' || ch == ']' || ch == '}' || ch == '>') {
+            keep_path_mode = false;
+        } else if (ch == '/' && was_empty_word) {
+            // Leading '/', '~/', './', '../', 'https://' enters path/URL mode until whitespace
+            keep_path_mode = true;
+        }
+
         if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
             hasVietnameseChars(word_) && !isCompleteVietnameseSyllable(word_)) {
             std::u32string old_word = word_;
             std::u32string target = utf8ToUtf32(raw_);
             target.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
             reset();
+            if (ch == '.') next_dot_ascii_candidate_ = true;
+            if (ch == '@') force_ascii_after_at_ = true;
+            in_path_or_url_ = keep_path_mode;
             return makeDiffResult(old_word, target);
         }
         reset();
+        if (prev_was_pure_ascii_ident) next_dot_ascii_candidate_ = true;
+        if (ch == '@') force_ascii_after_at_ = true;
+        in_path_or_url_ = keep_path_mode;
         return {};
     }
 
@@ -1140,6 +1181,17 @@ EditResult VnEngine::processChar(char ch) {
     char low = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     bool is_upper = (ch >= 'A' && ch <= 'Z');
     bool is_digit = (ch >= '0' && ch <= '9');
+
+    // File extension / property / domain after '<2+ ASCII letters>.' starting with lowercase,
+    // email domain after '@', or filesystem path / URL segment (/var/log, ~/.config/fcitx5/conf/...):
+    if (word_.empty()) {
+        if (in_path_or_url_ || force_ascii_after_at_ ||
+            (next_dot_ascii_candidate_ && (ch >= 'a' && ch <= 'z'))) {
+            escape_locked_ = true;
+        }
+        next_dot_ascii_candidate_ = false;
+        force_ascii_after_at_ = false;
+    }
 
     // Once user explicitly escaped a Telex/VNI sequence in this word, pass remaining chars literally
     if (escape_locked_) {
