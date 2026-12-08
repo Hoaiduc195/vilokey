@@ -111,6 +111,7 @@ private:
     // Shell variable ($VAR, ${VAR_NAME}) & backslash escape/regex/LaTeX (\w+, \bar{x}, \textbf{Tiếng Việt})
     bool in_shell_var_ = false;
     bool force_ascii_after_backslash_ = false;
+    int consecutive_dots_ = 0;
 
     void clearWordStateOnly();
 

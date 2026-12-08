@@ -678,6 +678,7 @@ void VnEngine::reset() {
     in_cli_long_flag_ = false;
     in_shell_var_ = false;
     force_ascii_after_backslash_ = false;
+    consecutive_dots_ = 0;
 }
 
 std::string VnEngine::currentWordUtf8() const {
@@ -1537,6 +1538,11 @@ EditResult VnEngine::processChar(char ch) {
         }
 
         bool was_empty_word = word_.empty();
+        int next_dots = (ch == '.') ? (was_empty_word ? (consecutive_dots_ + 1) : 1) : 0;
+        // Single leading dot (".conf", ".var", ".row", ".bashrc") is a Linux dotfile or CSS class selector,
+        // whereas 2+ dots ("...đi thôi") is an ellipsis in Vietnamese prose!
+        bool single_leading_dot = (ch == '.' && was_empty_word && next_dots == 1 &&
+                                   cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore);
         bool keep_path_mode = in_path_or_url_;
         bool keep_cli_flag = in_cli_long_flag_;
         bool keep_shell_var = in_shell_var_;
@@ -1577,26 +1583,31 @@ EditResult VnEngine::processChar(char ch) {
             std::u32string target = utf8ToUtf32(raw_);
             target.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
             clearWordStateOnly();
-            if (ch == '.') next_dot_ascii_candidate_ = true;
+            if (ch == '.' && next_dots == 1) next_dot_ascii_candidate_ = true;
             if (ch == '@') force_ascii_after_at_ = true;
             in_path_or_url_ = keep_path_mode;
             in_cli_long_flag_ = keep_cli_flag;
             in_shell_var_ = keep_shell_var;
             force_ascii_after_backslash_ = after_bs;
             consecutive_hyphens_ = next_hyphens;
+            consecutive_dots_ = next_dots;
             return makeDiffResult(old_word, target);
         }
         clearWordStateOnly();
-        if (prev_was_pure_ascii_ident) next_dot_ascii_candidate_ = true;
+        if ((prev_was_pure_ascii_ident || single_leading_dot) && next_dots == 1) {
+            next_dot_ascii_candidate_ = true;
+        }
         if (ch == '@') force_ascii_after_at_ = true;
         in_path_or_url_ = keep_path_mode;
         in_cli_long_flag_ = keep_cli_flag;
         in_shell_var_ = keep_shell_var;
         force_ascii_after_backslash_ = after_bs;
         consecutive_hyphens_ = next_hyphens;
+        consecutive_dots_ = next_dots;
         return {};
     }
 
+    consecutive_dots_ = 0;
     consecutive_hyphens_ = 0;
     std::u32string old_word = word_;
     char low = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));

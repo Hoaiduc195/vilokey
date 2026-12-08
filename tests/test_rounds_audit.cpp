@@ -584,6 +584,30 @@ void runRound21ShellVarsRegexAndLatex() {
           "r21-latex-commands");
 }
 
+// ============================================================================
+// ROUND 22: Linux Dotfiles (.conf, .var), CSS Selectors (.row), Ellipsis & Units
+// ============================================================================
+void runRound22DotfilesCssClassesEllipsisAndUnits() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+    VnEngine vni({InputMethod::Vni, true, true, true, true, true, false});
+
+    // 1. Linux dotfiles & CSS class selectors starting with a single dot stay ASCII!
+    check(telex, "ls -a .conf .var .bashrc .zshrc .xprofile",
+          "ls -a .conf .var .bashrc .zshrc .xprofile", "r22-linux-dotfiles");
+    check(telex, ".row .car .bar .has { width: 100vw; }",
+          ".row .car .bar .has { width: 100vw; }", "r22-css-selectors");
+
+    // 2. Vietnamese ellipsis ("...đi thôi", "chờ đã...được rồi") stays 100% Vietnamese!
+    check(telex, "...ddi thooi! Chowf ddax...dduwowcj rooif!",
+          "...đi thôi! Chờ đã...được rồi!", "r22-vn-ellipsis");
+
+    // 3. Numeric literals & CSS/C++/Rust units in both Telex and VNI
+    check(telex, "2.5f 1.5s 2.5rem 100vh 100vw 60fps 144hz 0b1010 0o755 1e-5",
+          "2.5f 1.5s 2.5rem 100vh 100vw 60fps 144hz 0b1010 0o755 1e-5", "r22-units-telex");
+    check(vni, "2.5f 1.5s 2.5rem 100vh 60fps 144hz 0b1010 0o755 1e-5",
+          "2.5f 1.5s 2.5rem 100vh 60fps 144hz 0b1010 0o755 1e-5", "r22-units-vni");
+}
+
 } // namespace
 
 int main() {
@@ -603,6 +627,7 @@ int main() {
     runRound19VietnameseCurrencyVsHexAndHashes();
     runRound20AllowForeignConsonantsOption();
     runRound21ShellVarsRegexAndLatex();
+    runRound22DotfilesCssClassesEllipsisAndUnits();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";
