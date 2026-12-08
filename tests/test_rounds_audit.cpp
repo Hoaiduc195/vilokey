@@ -295,6 +295,47 @@ void runRound7SmartCaseMacros() {
     check(eng, "/etc/vn/ko ", "/etc/vn/ko ", "r7-no-macro-in-unix-path");
 }
 
+// ============================================================================
+// ROUND 8: UniKey/EVKey Quick Telex & Quick Start/End Consonants
+// ============================================================================
+void runRound8QuickTelexAndQuickConsonants() {
+    // 1. Quick Telex (cc->ch, gg->gi, kk->kh, nn->ng, pp->ph, qq->qu, tt->th, uu->ư)
+    EngineConfig qt_cfg;
+    qt_cfg.quick_telex = true;
+    VnEngine qt(qt_cfg);
+
+    check(qt, "ccao ", "chao ", "r8-qt-cc");
+    check(qt, "ggas ", "giá ", "r8-qt-gg");
+    check(qt, "kkoong ", "không ", "r8-qt-kk");
+    check(qt, "nnuwowif ", "người ", "r8-qt-nn-onset");
+    check(qt, "ppair ", "phải ", "r8-qt-pp");
+    check(qt, "qqas ", "quá ", "r8-qt-qq");
+    check(qt, "ttuwowng ", "thương ", "r8-qt-tt");
+    check(qt, "tuu ", "tư ", "r8-qt-uu");
+    check(qt, "hannf ", "hàng ", "r8-qt-nn-coda");
+    check(qt, "saccj ", "sạch ", "r8-qt-cc-coda");
+
+    // 2. Quick Start Consonant (f->ph, j->gi, w->qu) + Quick End Consonant (g->ng, h->nh, k->c)
+    EngineConfig qsc_cfg;
+    qsc_cfg.quick_start_consonant = true;
+    qsc_cfg.quick_end_consonant = true;
+    VnEngine qsc(qsc_cfg);
+
+    check(qsc, "fair ", "phải ", "r8-qsc-f");
+    check(qsc, "Fair ", "Phải ", "r8-qsc-F-title");
+    check(qsc, "jf ", "gì ", "r8-qsc-jf");
+    check(qsc, "jif ", "gì ", "r8-qsc-jif");
+    check(qsc, "jas ", "giá ", "r8-qsc-jas");
+    check(qsc, "was ", "quá ", "r8-qsc-was");
+    check(qsc, "woocs ", "quốc ", "r8-qsc-woocs");
+    check(qsc, "truwowfg ", "trường ", "r8-qec-g");
+    check(qsc, "mifh ", "mình ", "r8-qec-h");
+    check(qsc, "dduwowjk ", "được ", "r8-qec-k");
+    // English auto-restore still works seamlessly even when quick consonants are ON!
+    check(qsc, "file ", "file ", "r8-qsc-eng-file-restore");
+    check(qsc, "windows ", "windows ", "r8-qsc-eng-windows-restore");
+}
+
 } // namespace
 
 int main() {
@@ -304,6 +345,7 @@ int main() {
     runRound4MillionKeystrokeFuzz();
     runRound6AllCapsBackspaceAndCaseHelpers();
     runRound7SmartCaseMacros();
+    runRound8QuickTelexAndQuickConsonants();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

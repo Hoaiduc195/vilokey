@@ -50,6 +50,12 @@ FCITX_CONFIGURATION(
         this, "StandaloneW", _("Telex: Allow Standalone 'w' -> 'ư'"), true};
     fcitx::Option<bool> bracketShortcut{
         this, "BracketShortcut", _("Telex: Bracket Shortcuts '[' -> 'ư', ']' -> 'ơ'"), false};
+    fcitx::Option<bool> quickTelex{
+        this, "QuickTelex", _("Quick Telex (cc->ch, gg->gi, kk->kh, nn->ng, pp->ph, qq->qu, tt->th, uu->ư)"), false};
+    fcitx::Option<bool> quickStartConsonant{
+        this, "QuickStartConsonant", _("Quick Start Consonant (f->ph, j->gi, w->qu)"), false};
+    fcitx::Option<bool> quickEndConsonant{
+        this, "QuickEndConsonant", _("Quick End Consonant (g->ng, h->nh, k->c)"), false};
     fcitx::Option<bool> enableMacro{
         this, "EnableMacro", _("Enable Text Expansion Macros (Gõ tắt UniKey/EVKey)"), false};
     fcitx::Option<std::vector<std::string>> macros{

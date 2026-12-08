@@ -25,11 +25,15 @@ struct EngineConfig {
     bool free_tone_marking = true;  // allow tone/modifier keys anywhere in syllable
     bool standalone_w = true;       // Telex: allow standalone 'w' -> 'ư' at start/onset
     bool bracket_shortcut = false;  // Telex: optional '[' -> 'ư', ']' -> 'ơ'
+    bool quick_telex = false;       // Telex: cc->ch, gg->gi, kk->kh, nn->ng, pp->ph, qq->qu, tt->th, uu->ư
+    bool quick_start_consonant = false; // f->ph, j->gi, w->qu at word start
+    bool quick_end_consonant = false;   // g->ng, h->nh, k->c at word end
     bool enable_macro = false;      // UniKey/EVKey text expansion macros
     std::vector<MacroEntry> macros = {};
 };
 
 MacroEntry parseMacroDefinition(const std::string& spec);
+bool hasVietnameseChars(const std::u32string& w);
 
 struct EditResult {
     bool handled = false;       // false = let the app handle the key normally
@@ -85,8 +89,18 @@ private:
     bool force_ascii_after_at_ = false;
     // Active while typing a filesystem path (/var/log, ~/.config/..., ./...) or URL (https://...) until whitespace/delimiter.
     bool in_path_or_url_ = false;
+    // True when a quick-consonant expansion (e.g. f->ph, g->ng, cc->ch) modified pure-ASCII letters in word_.
+    bool quick_consonant_used_ = false;
+
+    bool hasActiveTransform() const {
+        return hasVietnameseChars(word_) || quick_consonant_used_;
+    }
 
     EditResult makeDiffResult(const std::u32string& old_word, const std::u32string& new_word);
+
+    bool tryQuickStartConsonant(char ch);
+    bool tryQuickTelex(char ch);
+    bool tryQuickEndConsonant(char ch);
 
     bool tryApplyTone(int tone, bool consecutive_same_key, bool& out_non_consec_conflict);
     bool tryApplyCircumflex(char32_t target, bool consecutive_same_key);

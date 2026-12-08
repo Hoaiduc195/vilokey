@@ -98,6 +98,9 @@ EngineConfig VnWinEngine::makeEngineConfig() const {
     cfg.auto_restore = *config_.autoRestore;
     cfg.standalone_w = *config_.standaloneW;
     cfg.bracket_shortcut = *config_.bracketShortcut;
+    cfg.quick_telex = *config_.quickTelex;
+    cfg.quick_start_consonant = *config_.quickStartConsonant;
+    cfg.quick_end_consonant = *config_.quickEndConsonant;
     cfg.enable_macro = *config_.enableMacro;
     for (const auto& spec : *config_.macros) {
         MacroEntry me = parseMacroDefinition(spec);

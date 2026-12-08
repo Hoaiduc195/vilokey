@@ -634,6 +634,7 @@ void VnEngine::reset() {
     next_dot_ascii_candidate_ = false;
     force_ascii_after_at_ = false;
     in_path_or_url_ = false;
+    quick_consonant_used_ = false;
 }
 
 std::string VnEngine::currentWordUtf8() const {
@@ -1138,6 +1139,111 @@ bool VnEngine::tryStandaloneW(bool is_upper) {
     return false;
 }
 
+bool VnEngine::tryQuickStartConsonant(char ch) {
+    if (!cfg_.quick_start_consonant || !word_.empty()) return false;
+    char low = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    bool upper = (ch >= 'A' && ch <= 'Z');
+    if (low == 'f') {
+        word_.push_back(upper ? U'P' : U'p');
+        word_.push_back(U'h');
+        quick_consonant_used_ = true;
+        return true;
+    }
+    if (low == 'j') {
+        word_.push_back(upper ? U'G' : U'g');
+        word_.push_back(U'i');
+        quick_consonant_used_ = true;
+        return true;
+    }
+    if (low == 'w') {
+        word_.push_back(upper ? U'Q' : U'q');
+        word_.push_back(U'u');
+        quick_consonant_used_ = true;
+        return true;
+    }
+    return false;
+}
+
+bool VnEngine::tryQuickTelex(char ch) {
+    if (!cfg_.quick_telex || cfg_.method != InputMethod::Telex || word_.empty()) return false;
+    char low = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    bool is_upper = (ch >= 'A' && ch <= 'Z');
+
+    // 1. Double initial consonant at index 0: cc->ch, gg->gi, kk->kh, nn->ng, pp->ph, qq->qu, tt->th
+    if (word_.size() == 1 && toLowerVn(word_[0]) == static_cast<char32_t>(low)) {
+        char32_t second = U'\0';
+        if (low == 'c' || low == 'k' || low == 'p' || low == 't') second = is_upper ? U'H' : U'h';
+        else if (low == 'g') second = is_upper ? U'I' : U'i';
+        else if (low == 'n') second = is_upper ? U'G' : U'g';
+        else if (low == 'q') second = is_upper ? U'U' : U'u';
+        if (second != U'\0') {
+            word_.push_back(second);
+            quick_consonant_used_ = true;
+            return true;
+        }
+    }
+
+    // 2. Double vowel 'uu' -> 'ư' (when 'u' is not preceded by 'q')
+    if (low == 'u') {
+        VowelInfo last_vi = decodeVowel(word_.back());
+        bool after_q = (word_.size() >= 2 && toLowerVn(word_[word_.size() - 2]) == U'q');
+        if (!after_q && last_vi.base == 9) {
+            word_.back() = encodeVowel(10, last_vi.tone, last_vi.upper);
+            normalizeUoCluster();
+            repositionExistingTone();
+            return true;
+        }
+    }
+
+    // 3. Double final consonant after vowel: nn->ng, cc->ch
+    if (word_.size() >= 2 && (low == 'n' || low == 'c')) {
+        bool has_vowel = false;
+        for (size_t i = 0; i + 1 < word_.size(); ++i) {
+            if (decodeVowel(word_[i]).base >= 0) {
+                has_vowel = true;
+                break;
+            }
+        }
+        if (has_vowel && toLowerVn(word_.back()) == static_cast<char32_t>(low)) {
+            word_.push_back(low == 'n' ? (is_upper ? U'G' : U'g') : (is_upper ? U'H' : U'h'));
+            quick_consonant_used_ = true;
+            repositionExistingTone();
+            return true;
+        }
+    }
+    return false;
+}
+
+bool VnEngine::tryQuickEndConsonant(char ch) {
+    if (!cfg_.quick_end_consonant || word_.empty()) return false;
+    char low = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (low != 'g' && low != 'h' && low != 'k') return false;
+
+    // Must immediately follow a vowel (and not be onset 'g'/'gh'/'gi'/'kh' before any vowel!)
+    VowelInfo last_vi = decodeVowel(word_.back());
+    if (last_vi.base < 0) return false;
+    // Don't trigger on bare 'gi' where 'i' was from quick_start 'j' with no main vowel?
+    // Wait: "mìh" -> last is 'ì' (vowel) -> "mình"! "jìh" -> "gình"!
+
+    bool upper = (ch >= 'A' && ch <= 'Z');
+    if (low == 'g') {
+        word_.push_back(upper ? U'N' : U'n');
+        word_.push_back(upper ? U'G' : U'g');
+    } else if (low == 'h') {
+        word_.push_back(upper ? U'N' : U'n');
+        word_.push_back(upper ? U'H' : U'h');
+    } else if (low == 'k') {
+        word_.push_back(upper ? U'C' : U'c');
+    }
+    quick_consonant_used_ = true;
+    normalizeUoCluster();
+    repositionExistingTone();
+    if (cfg_.spell_check && !canRemainVietnameseInProgress(word_)) {
+        return false;
+    }
+    return true;
+}
+
 bool VnEngine::tryBracketShortcut(char ch) {
     if (!cfg_.bracket_shortcut || cfg_.method != InputMethod::Telex) return false;
     if (ch != '[' && ch != ']' && ch != '{' && ch != '}') return false;
@@ -1219,7 +1325,7 @@ EditResult VnEngine::flushWordBreak() {
         return makeDiffResult(old_word, macro_exp);
     }
     if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
-        hasVietnameseChars(word_) && !isCompleteVietnameseSyllable(word_)) {
+        hasActiveTransform() && !isCompleteVietnameseSyllable(word_)) {
         std::u32string old_word = word_;
         std::u32string raw32 = utf8ToUtf32(raw_);
         reset();
@@ -1288,7 +1394,7 @@ EditResult VnEngine::processChar(char ch) {
         }
 
         if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
-            hasVietnameseChars(word_) && !isCompleteVietnameseSyllable(word_)) {
+            hasActiveTransform() && !isCompleteVietnameseSyllable(word_)) {
             std::u32string old_word = word_;
             std::u32string target = utf8ToUtf32(raw_);
             target.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
@@ -1376,12 +1482,43 @@ EditResult VnEngine::processChar(char ch) {
     // If word is already known non-Vietnamese before this keystroke, skip transformations
     if (cfg_.spell_check && !word_.empty() && !canRemainVietnameseInProgress(word_)) {
         raw_.push_back(ch);
-        if (cfg_.auto_restore && hasVietnameseChars(word_)) {
+        if (cfg_.auto_restore && hasActiveTransform()) {
             word_ = utf8ToUtf32(raw_);
             return makeDiffResult(old_word, word_);
         }
         word_.push_back(static_cast<char32_t>(ch));
         return {};
+    }
+
+    // Quick Start Consonant: f->ph, j->gi, w->qu at index 0
+    if (tryQuickStartConsonant(ch)) {
+        raw_.push_back(ch);
+        return makeDiffResult(old_word, word_);
+    }
+    // If quick_start_consonant expanded 'j' -> "gi" and the user next types 'i' (e.g. "jif" -> "gì"),
+    // absorb the redundant 'i' so both "jf" and "jif" produce "gì"!
+    if (cfg_.quick_start_consonant && quick_consonant_used_ && raw_.size() == 1 &&
+        (raw_[0] == 'j' || raw_[0] == 'J') && low == 'i' && word_.size() == 2) {
+        raw_.push_back(ch);
+        return makeDiffResult(old_word, word_);
+    }
+
+    // Quick Telex: cc->ch, gg->gi, kk->kh, nn->ng, pp->ph, qq->qu, tt->th, uu->ư
+    if (tryQuickTelex(ch)) {
+        raw_.push_back(ch);
+        return makeDiffResult(old_word, word_);
+    }
+
+    // Quick End Consonant: g->ng, h->nh, k->c right after vowel
+    {
+        std::u32string saved_qe = word_;
+        bool saved_qflag = quick_consonant_used_;
+        if (tryQuickEndConsonant(ch)) {
+            raw_.push_back(ch);
+            return makeDiffResult(old_word, word_);
+        }
+        word_ = saved_qe;
+        quick_consonant_used_ = saved_qflag;
     }
 
     bool consecutive_same_key = !raw_.empty() &&
@@ -1535,8 +1672,9 @@ EditResult VnEngine::processChar(char ch) {
     }
 
     // Appending `ch` made `word_` impossible as Vietnamese (e.g. "book", "arch", "bash", "web", "win", "with")!
-    if (cfg_.spell_check && cfg_.auto_restore && hasVietnameseChars(word_)) {
+    if (cfg_.spell_check && cfg_.auto_restore && hasActiveTransform()) {
         word_ = utf8ToUtf32(raw_);
+        quick_consonant_used_ = false;
         return makeDiffResult(old_word, word_);
     }
 
