@@ -557,6 +557,23 @@ char32_t toUpperVnChar(char32_t ch) { return toUpperVn(ch); }
 bool isLowerVnChar(char32_t ch) { return isLowerVn(ch); }
 bool isUpperVnChar(char32_t ch) { return isUpperVn(ch); }
 
+MacroEntry parseMacroDefinition(const std::string& spec) {
+    size_t pos = spec.find('=');
+    if (pos == std::string::npos) {
+        pos = spec.find(':');
+    }
+    if (pos == std::string::npos || pos == 0) {
+        return {};
+    }
+    std::string trig = spec.substr(0, pos);
+    std::string exp = spec.substr(pos + 1);
+    // Trim leading/trailing spaces on trigger only
+    while (!trig.empty() && trig.front() == ' ') trig.erase(trig.begin());
+    while (!trig.empty() && trig.back() == ' ') trig.pop_back();
+    if (trig.empty() || exp.empty()) return {};
+    return {trig, exp};
+}
+
 bool hasVietnameseChars(const std::u32string& w) {
     for (char32_t cp : w) {
         if (cp > 0x7F) return true;
@@ -1146,7 +1163,61 @@ bool VnEngine::tryBracketShortcut(char ch) {
     return true;
 }
 
+bool VnEngine::tryExpandMacro(std::u32string& out_expanded) const {
+    if (!cfg_.enable_macro || cfg_.macros.empty() || word_.empty() || in_path_or_url_) {
+        return false;
+    }
+
+    auto toLowerStr = [](const std::u32string& s) {
+        std::u32string res;
+        res.reserve(s.size());
+        for (char32_t c : s) res.push_back(toLowerVn(c));
+        return res;
+    };
+
+    std::u32string word_low = toLowerStr(word_);
+    std::u32string raw32 = utf8ToUtf32(raw_);
+    std::u32string raw_low = toLowerStr(raw32);
+
+    for (const auto& m : cfg_.macros) {
+        if (m.trigger.empty() || m.expansion.empty()) continue;
+        std::u32string trig_low = toLowerStr(utf8ToUtf32(m.trigger));
+        bool matched_word = (word_low == trig_low);
+        bool matched_raw = (raw_low == trig_low);
+        if (!matched_word && !matched_raw) continue;
+
+        const std::u32string& ref = matched_word ? word_ : raw32;
+        bool first_upper = !ref.empty() && isUpperVn(ref[0]);
+        bool all_upper = (ref.size() >= 2);
+        size_t alpha_count = 0;
+        for (char32_t c : ref) {
+            if (isUpperVn(c)) {
+                ++alpha_count;
+            } else if (isLowerVn(c)) {
+                ++alpha_count;
+                all_upper = false;
+            }
+        }
+        if (alpha_count < 2) all_upper = false;
+
+        out_expanded = utf8ToUtf32(m.expansion);
+        if (all_upper) {
+            for (char32_t& c : out_expanded) c = toUpperVn(c);
+        } else if (first_upper && !out_expanded.empty()) {
+            out_expanded[0] = toUpperVn(out_expanded[0]);
+        }
+        return true;
+    }
+    return false;
+}
+
 EditResult VnEngine::flushWordBreak() {
+    std::u32string macro_exp;
+    if (tryExpandMacro(macro_exp)) {
+        std::u32string old_word = word_;
+        reset();
+        return makeDiffResult(old_word, macro_exp);
+    }
     if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
         hasVietnameseChars(word_) && !isCompleteVietnameseSyllable(word_)) {
         std::u32string old_word = word_;
@@ -1171,6 +1242,19 @@ EditResult VnEngine::processChar(char ch) {
 
     // Word boundary (space, punctuation, symbols): validate complete syllable & auto-restore if needed
     if (!isWordChar(ch)) {
+        // Smart-case macro expansion on whitespace / sentence punctuation (never on '/' or '.' in paths/domains)
+        if (ch == ' ' || ch == ',' || ch == ';' || ch == ':' || ch == '!' || ch == '?' ||
+            ch == ')' || ch == ']' || ch == '}' ||
+            (ch == '.' && raw_ != "www" && raw_ != "WWW")) {
+            std::u32string macro_exp;
+            if (tryExpandMacro(macro_exp)) {
+                std::u32string old_word = word_;
+                macro_exp.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
+                reset();
+                return makeDiffResult(old_word, macro_exp);
+            }
+        }
+
         // Smart URL "www." restore: typing 3 'w's followed by '.' ("www.archlinux.org", "www.google.com")
         if (ch == '.' && cfg_.spell_check && cfg_.auto_restore &&
             (raw_ == "www" || raw_ == "WWW") && word_.size() == 2) {

@@ -98,6 +98,13 @@ EngineConfig VnWinEngine::makeEngineConfig() const {
     cfg.auto_restore = *config_.autoRestore;
     cfg.standalone_w = *config_.standaloneW;
     cfg.bracket_shortcut = *config_.bracketShortcut;
+    cfg.enable_macro = *config_.enableMacro;
+    for (const auto& spec : *config_.macros) {
+        MacroEntry me = parseMacroDefinition(spec);
+        if (!me.trigger.empty()) {
+            cfg.macros.push_back(std::move(me));
+        }
+    }
     return cfg;
 }
 

@@ -259,6 +259,42 @@ void runRound6AllCapsBackspaceAndCaseHelpers() {
     VNWIN_REQUIRE(isLowerVnChar(U'ệ') && isUpperVnChar(U'Ệ'));
 }
 
+// ============================================================================
+// ROUND 7: UniKey/EVKey Smart-Case Text Expansion Macros
+// ============================================================================
+void runRound7SmartCaseMacros() {
+    EngineConfig cfg;
+    cfg.method = InputMethod::Telex;
+    cfg.enable_macro = true;
+    cfg.macros = {
+        parseMacroDefinition("ko=không"),
+        parseMacroDefinition("dc=được"),
+        parseMacroDefinition("đc=được"),
+        parseMacroDefinition("vn=Việt Nam"),
+        parseMacroDefinition("chxhcnvn=Cộng hoà Xã hội Chủ nghĩa Việt Nam"),
+        parseMacroDefinition("btw:by the way"),
+    };
+    VnEngine eng(cfg);
+
+    // Lowercase, TitleCase, and ALL-CAPS Smart Casing!
+    check(eng, "ko ", "không ", "r7-macro-lower");
+    check(eng, "Ko ", "Không ", "r7-macro-title");
+    check(eng, "KO ", "KHÔNG ", "r7-macro-upper");
+    check(eng, "dc ", "được ", "r7-macro-dc-lower");
+    check(eng, "Dc ", "Được ", "r7-macro-dc-title");
+    check(eng, "DC ", "ĐƯỢC ", "r7-macro-dc-upper");
+    check(eng, "ddc ", "được ", "r7-macro-ddc-lower");
+    check(eng, "Ddc ", "Được ", "r7-macro-ddc-title");
+    check(eng, "DDC ", "ĐƯỢC ", "r7-macro-ddc-upper");
+    check(eng, "vn, ", "Việt Nam, ", "r7-macro-vn-comma");
+    check(eng, "VN! ", "VIỆT NAM! ", "r7-macro-vn-allcaps");
+    check(eng, "CHXHCNVN.", "CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM.", "r7-macro-long-allcaps");
+    check(eng, "Btw ", "By the way ", "r7-macro-colon-spec");
+
+    // Paths must NOT expand macros!
+    check(eng, "/etc/vn/ko ", "/etc/vn/ko ", "r7-no-macro-in-unix-path");
+}
+
 } // namespace
 
 int main() {
@@ -267,6 +303,7 @@ int main() {
     runRound3TypoFixesBackspaceAndVniNumbers();
     runRound4MillionKeystrokeFuzz();
     runRound6AllCapsBackspaceAndCaseHelpers();
+    runRound7SmartCaseMacros();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

@@ -12,6 +12,11 @@ enum class InputMethod {
     Vni = 1,
 };
 
+struct MacroEntry {
+    std::string trigger;
+    std::string expansion;
+};
+
 struct EngineConfig {
     InputMethod method = InputMethod::Telex;
     bool modern_tone = true;        // true: hoà, thuỷ; false: hòa, thủy
@@ -20,7 +25,11 @@ struct EngineConfig {
     bool free_tone_marking = true;  // allow tone/modifier keys anywhere in syllable
     bool standalone_w = true;       // Telex: allow standalone 'w' -> 'ư' at start/onset
     bool bracket_shortcut = false;  // Telex: optional '[' -> 'ư', ']' -> 'ơ'
+    bool enable_macro = false;      // UniKey/EVKey text expansion macros
+    std::vector<MacroEntry> macros = {};
 };
+
+MacroEntry parseMacroDefinition(const std::string& spec);
 
 struct EditResult {
     bool handled = false;       // false = let the app handle the key normally
@@ -90,6 +99,7 @@ private:
     void normalizeUoCluster();
     void repositionExistingTone();
     void syncRawAfterBackspace(char32_t deleted_cp);
+    bool tryExpandMacro(std::u32string& out_expanded) const;
 
     int findToneTargetIndex(const std::u32string& w) const;
 };

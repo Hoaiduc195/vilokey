@@ -50,6 +50,13 @@ FCITX_CONFIGURATION(
         this, "StandaloneW", _("Telex: Allow Standalone 'w' -> 'ư'"), true};
     fcitx::Option<bool> bracketShortcut{
         this, "BracketShortcut", _("Telex: Bracket Shortcuts '[' -> 'ư', ']' -> 'ơ'"), false};
+    fcitx::Option<bool> enableMacro{
+        this, "EnableMacro", _("Enable Text Expansion Macros (Gõ tắt UniKey/EVKey)"), false};
+    fcitx::Option<std::vector<std::string>> macros{
+        this,
+        "Macros",
+        _("Macro Definitions (key=expansion, Smart Case)"),
+        {"vn=Việt Nam", "ko=không", "dc=được", "tphcm=Thành phố Hồ Chí Minh"}};
     fcitx::OptionWithAnnotation<OutputMode, OutputModeI18NAnnotation> outputMode{
         this, "OutputMode", _("No-Preedit Output Mode"), OutputMode::Auto};
     fcitx::Option<int, fcitx::IntConstrain> backspaceDelayMs{
