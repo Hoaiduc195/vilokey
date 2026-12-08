@@ -102,7 +102,20 @@ if [[ "${session_type}" == "wayland" ]]; then
     fi
 fi
 
-# 9. Check live fcitx5 daemon
+# 9. Live engine self-test via vnwin-sim
+if command -v vnwin-sim >/dev/null 2>&1; then
+    sim_telex="$(vnwin-sim 'Chaof Arch Linux!')"
+    sim_vni="$(vnwin-sim --vni 'Tie6ng1 Vie6t5')"
+    if [[ "${sim_telex}" == "Chào Arch Linux!" && "${sim_vni}" == "Tiếng Việt" ]]; then
+        pass "Kiểm thử lõi gõ trực tiếp (vnwin-sim): Telex & VNI hoạt động chuẩn xác"
+    else
+        fail "Kết quả vnwin-sim không khớp (Telex='${sim_telex}', VNI='${sim_vni}')"
+    fi
+else
+    warn "Chưa tìm thấy công cụ vnwin-sim trong PATH"
+fi
+
+# 10. Check live fcitx5 daemon
 if pgrep -x fcitx5 >/dev/null 2>&1; then
     cur_im="$(fcitx5-remote -n 2>/dev/null || echo 'unknown')"
     pass "Tiến trình fcitx5 đang chạy (Bộ gõ hiện tại: ${cur_im})"

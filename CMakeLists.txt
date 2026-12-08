@@ -14,6 +14,11 @@ target_include_directories(vn_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set_target_properties(vn_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(vn_engine PRIVATE -Wall -Wextra)
 
+add_executable(vnwin-sim src/vnwin_sim.cpp)
+target_link_libraries(vnwin-sim PRIVATE vn_engine)
+target_compile_options(vnwin-sim PRIVATE -Wall -Wextra)
+install(TARGETS vnwin-sim DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
 if(BUILD_TESTS)
     enable_testing()
     add_executable(test_vn_engine tests/test_vn_engine.cpp)
