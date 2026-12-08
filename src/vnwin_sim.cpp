@@ -1,6 +1,7 @@
 #include "vn_engine.h"
 
 #include <iostream>
+#include <iterator>
 #include <string>
 #include <string_view>
 
@@ -37,7 +38,7 @@ int main(int argc, char* argv[]) {
             }
         } else if (arg == "-h" || arg == "--help") {
             std::cout << "Usage: vnwin-sim [--telex|--vni] [--classic] [--no-spellcheck] [--quick] "
-                         "[--allow-zfwj] [--macro k=v] [--macro-file path] <keys...>\n";
+                         "[--allow-zfwj] [--macro k=v] [--macro-file path] [keys...]\n";
             return 0;
         } else {
             if (!first_text) input.push_back(' ');
@@ -46,17 +47,30 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    if (first_text) {
+        input.assign(std::istreambuf_iterator<char>(std::cin),
+                     std::istreambuf_iterator<char>());
+        if (!input.empty() && input.back() == '\n') {
+            input.pop_back();
+        }
+    }
+
     vnwin::VnEngine engine(cfg);
     std::u32string screen;
-    for (char ch : input) {
-        if (ch == '\b') {
+    for (char32_t cp : vnwin::utf8ToUtf32(input)) {
+        if (cp == U'\b') {
             engine.onBackspace();
             if (!screen.empty()) screen.pop_back();
             continue;
         }
-        vnwin::EditResult res = engine.processChar(ch);
+        if (cp > 0x7F) {
+            engine.reset();
+            screen.push_back(cp);
+            continue;
+        }
+        vnwin::EditResult res = engine.processChar(static_cast<char>(cp));
         if (!res.handled) {
-            screen.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
+            screen.push_back(cp);
         } else {
             if (res.delete_count <= screen.size()) {
                 screen.resize(screen.size() - res.delete_count);

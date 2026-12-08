@@ -49,6 +49,11 @@ if(BUILD_TESTS)
     target_link_libraries(test_thread_safety PRIVATE vn_engine Threads::Threads)
     target_compile_options(test_thread_safety PRIVATE -Wall -Wextra)
     add_test(NAME test_thread_safety COMMAND test_thread_safety)
+
+    add_test(NAME test_cli_tools
+             COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli_tools.sh"
+                     "$<TARGET_FILE:vnwin-sim>"
+                     "${CMAKE_CURRENT_BINARY_DIR}/cli_test_sandbox")
 endif()
 
 if(BUILD_FCITX5_ADDON)
