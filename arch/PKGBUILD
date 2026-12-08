@@ -1,0 +1,27 @@
+# Maintainer: eikcud
+pkgname=fcitx5-vnwin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Windows-like (no-preedit) Vietnamese Input Method for Fcitx5"
+arch=('x86_64' 'aarch64')
+url="https://github.com/eikcud/fcitx5-vnwin"
+license=('MIT')
+depends=('fcitx5')
+makedepends=('cmake' 'extra-cmake-modules' 'gcc')
+source=()
+
+build() {
+    cmake -B build -S "${startdir}/.." \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_TESTS=ON
+    cmake --build build -j"$(nproc)"
+}
+
+check() {
+    ctest --test-dir build --output-on-failure
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install build
+}

@@ -1,0 +1,27 @@
+# Build directories
+build/
+cmake-build-*/
+out/
+
+# Compiled binaries and objects
+*.o
+*.a
+*.so
+*.so.*
+test_vn_engine
+test_*_bin
+
+# Arch makepkg artifacts
+arch/pkg/
+arch/src/
+arch/build/
+arch/*.pkg.tar.*
+arch/*.log
+
+# Editor / OS temporary files
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
+compile_commands.json

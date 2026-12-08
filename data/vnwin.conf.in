@@ -1,0 +1,7 @@
+[InputMethod]
+Name=VNWin (Windows-like Vietnamese)
+Icon=fcitx-vnwin
+Label=VN
+LangCode=vi
+Addon=vnwin
+Configurable=True
