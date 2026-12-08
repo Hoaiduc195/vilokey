@@ -175,7 +175,7 @@ void VnWinEngine::activate(const fcitx::InputMethodEntry&,
     if (auto* st = ic->propertyFor(&factory_)) {
         st->flushPendingCommit(ic);
         st->engine().setConfig(makeEngineConfig());
-        st->engine().reset();
+        st->resetEngineState();
     }
 }
 
@@ -184,7 +184,7 @@ void VnWinEngine::deactivate(const fcitx::InputMethodEntry&,
     auto* ic = event.inputContext();
     if (auto* st = ic->propertyFor(&factory_)) {
         st->flushPendingCommit(ic);
-        st->engine().reset();
+        st->resetEngineState();
     }
     clearAnyResidualPreedit(ic);
 }
@@ -194,7 +194,7 @@ void VnWinEngine::reset(const fcitx::InputMethodEntry&,
     auto* ic = event.inputContext();
     if (auto* st = ic->propertyFor(&factory_)) {
         st->flushPendingCommit(ic);
-        st->engine().reset();
+        st->resetEngineState();
     }
 }
 
@@ -273,7 +273,7 @@ void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
 
     if (isExcludedApp(ic) ||
         ic->capabilityFlags().test(fcitx::CapabilityFlag::Password)) {
-        state->engine().reset();
+        state->resetEngineState();
         return;
     }
 
@@ -291,12 +291,15 @@ void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
                                               fcitx::KeyState::Super,
                                               fcitx::KeyState::Hyper,
                                               fcitx::KeyState::Meta})) {
-        state->engine().reset();
+        state->resetEngineState();
         return;
     }
 
     if (sym == FcitxKey_BackSpace) {
         state->engine().onBackspace();
+        if (state->engine().currentWordUtf32().empty()) {
+            state->setSurroundingVerifiedForWord(false);
+        }
         return;
     }
 
@@ -317,16 +320,44 @@ void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
         // otherwise simply reset the buffer without risking synthetic key reordering.
         if (sym == FcitxKey_Return || sym == FcitxKey_KP_Enter || sym == FcitxKey_Tab) {
             EditResult wb = state->engine().flushWordBreak();
+            state->setSurroundingVerifiedForWord(false);
             if (wb.handled && canSafelyUseSurroundingText(ic, wb)) {
                 applyEdit(ic, state, wb);
             }
         } else {
-            state->engine().reset();
+            state->resetEngineState();
         }
         return;
     }
 
+    // Detect unannounced mouse-click cursor jump or text selection in apps with working SurroundingText:
+    // If SurroundingText previously matched the current word, and now no longer ends with currentWordUtf32()
+    // (or user highlighted a selection), reset the word buffer so we never corrupt text at the new cursor!
+    const auto& cur_word = state->engine().currentWordUtf32();
+    if (cur_word.empty()) {
+        state->setSurroundingVerifiedForWord(false);
+    } else if (ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
+               !ic->capabilityFlags().test(fcitx::CapabilityFlag::Url) &&
+               ic->frontendName() != "xim" &&
+               ic->surroundingText().isValid()) {
+        const auto& st = ic->surroundingText();
+        std::u32string u32 = utf8ToUtf32(st.text());
+        size_t cur = st.cursor();
+        bool matches_here = (st.cursor() == st.anchor()) &&
+                            (cur >= cur_word.size()) &&
+                            (cur <= u32.size()) &&
+                            (u32.substr(cur - cur_word.size(), cur_word.size()) == cur_word);
+        if (matches_here) {
+            state->setSurroundingVerifiedForWord(true);
+        } else if (state->surroundingVerifiedForWord() || st.cursor() != st.anchor()) {
+            state->resetEngineState();
+        }
+    }
+
     EditResult res = state->engine().processChar(ch);
+    if (state->engine().currentWordUtf32().empty()) {
+        state->setSurroundingVerifiedForWord(false);
+    }
     if (res.handled) {
         keyEvent.filterAndAccept();
         applyEdit(ic, state, res);

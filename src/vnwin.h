@@ -72,6 +72,14 @@ public:
     void setIgnoreSynthetic(bool v) { ignore_synthetic_ = v; }
     bool ignoreSynthetic() const { return ignore_synthetic_; }
 
+    void setSurroundingVerifiedForWord(bool v) { surrounding_verified_for_word_ = v; }
+    bool surroundingVerifiedForWord() const { return surrounding_verified_for_word_; }
+
+    void resetEngineState() {
+        engine_.reset();
+        surrounding_verified_for_word_ = false;
+    }
+
     void setPendingCommit(std::string text, std::unique_ptr<fcitx::EventSourceTime> timer) {
         pending_commit_ = std::move(text);
         pending_timer_ = std::move(timer);
@@ -85,6 +93,7 @@ public:
 private:
     VnEngine engine_;
     bool ignore_synthetic_ = false;
+    bool surrounding_verified_for_word_ = false;
     std::string pending_commit_;
     std::unique_ptr<fcitx::EventSourceTime> pending_timer_;
 };

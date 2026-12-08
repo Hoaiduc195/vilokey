@@ -70,6 +70,12 @@ public:
         syncSurrounding();
     }
 
+    // Simulate user clicking mouse to replace/move surrounding buffer WITHOUT calling engine.reset()
+    void simulateUnannouncedMouseJump(const std::string& new_line_text) {
+        buffer_ = vnwin::utf8ToUtf32(new_line_text);
+        syncSurrounding();
+    }
+
     int deleteSurroundingCalls() const { return delete_surrounding_calls_; }
     int fakeBackspacePresses() const { return fake_backspace_presses_; }
 
@@ -139,6 +145,11 @@ protected:
 
 private:
     void applyUnfilteredKey(const fcitx::Key& key) {
+        if (key.states().testAny(fcitx::KeyStates{fcitx::KeyState::Ctrl,
+                                                  fcitx::KeyState::Alt,
+                                                  fcitx::KeyState::Super})) {
+            return;
+        }
         fcitx::KeySym sym = key.sym();
         if (sym == FcitxKey_BackSpace) {
             if (!buffer_.empty()) buffer_.pop_back();
@@ -297,6 +308,42 @@ int main() {
         VNWIN_REQUIRE(vni_ic.textUtf8() == "tiếng");
     }
 
-    std::cout << "All 7 live Fcitx5 runtime integration scenarios passed!\n";
+    // 8. Round 4: Unannounced Mouse-Click Cursor Jump Protection + Ctrl+C Reset + Multi-Window Isolation
+    {
+        fcitx::RawConfig cfg;
+        cfg.setValueByPath("InputMethod", "Telex");
+        engine.setConfig(cfg);
+
+        MockAppInputContext editor_ic(ic_mgr, "kate", MockAppKind::WaylandNativeEditor);
+        editor_ic.typeAscii(engine, entry, "toan");
+        VNWIN_REQUIRE(editor_ic.textUtf8() == "toan");
+
+        // User clicks mouse onto another line ("hello ") without toolkit calling reset(), then types 's':
+        // Must NOT delete 2 chars of "hello " into "hellán"! Must type literal "hello s"!
+        editor_ic.simulateUnannouncedMouseJump("hello ");
+        editor_ic.typeAscii(engine, entry, "s");
+        VNWIN_REQUIRE(editor_ic.textUtf8() == "hello s");
+
+        // Multi-window isolation: typing simultaneously in Window A and Window B never mixes buffers
+        MockAppInputContext win_a(ic_mgr, "firefox", MockAppKind::WaylandNativeEditor);
+        MockAppInputContext win_b(ic_mgr, "kitty", MockAppKind::GpuTerminal);
+        win_a.typeAscii(engine, entry, "tiee");
+        win_b.typeAscii(engine, entry, "dd");
+        win_a.typeAscii(engine, entry, "ngs");
+        win_b.typeAscii(engine, entry, "i");
+        VNWIN_REQUIRE(win_a.textUtf8() == "tiếng");
+        VNWIN_REQUIRE(win_b.textUtf8() == "đi");
+
+        // Ctrl+C mid-word resets buffer cleanly so subsequent 's' doesn't accent prior text
+        fcitx::InputContextEvent reset_ev(&win_b, fcitx::EventType::InputContextReset);
+        engine.reset(entry, reset_ev);
+        win_b.clearBuffer();
+        win_b.typeAscii(engine, entry, "toan");
+        win_b.sendKey(engine, entry, fcitx::Key(FcitxKey_c, fcitx::KeyStates{fcitx::KeyState::Ctrl}), false);
+        win_b.typeAscii(engine, entry, "s");
+        VNWIN_REQUIRE(win_b.textUtf8() == "toans");
+    }
+
+    std::cout << "All 8 live Fcitx5 runtime integration scenarios passed!\n";
     return 0;
 }

@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -202,17 +203,51 @@ void runRound3TypoFixesBackspaceAndVniNumbers() {
     check(vni, "toan102", "toàn", "r3-vni-clear-reapply");
 }
 
+// ============================================================================
+// ROUND 4: 1,000,000 Multi-Config Adversarial Fuzz Keystrokes
+// ============================================================================
+void runRound4MillionKeystrokeFuzz() {
+    std::mt19937_64 rng(0xFC175BEEFULL);
+    const std::string alphabet =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,/@:-_[]{}'\"()\b\b\b\b\b";
+    std::uniform_int_distribution<size_t> dist(0, alphabet.size() - 1);
+
+    // 8 distinct configuration profiles × 500 sequences × 250 keys = 1,000,000 keystrokes
+    for (int profile = 0; profile < 8; ++profile) {
+        EngineConfig cfg;
+        cfg.method = (profile & 1) ? InputMethod::Vni : InputMethod::Telex;
+        cfg.modern_tone = (profile & 2) != 0;
+        cfg.spell_check = (profile & 4) == 0;
+        cfg.auto_restore = cfg.spell_check;
+        cfg.standalone_w = (profile != 3);
+        cfg.bracket_shortcut = (profile == 2);
+        cfg.free_tone_marking = (profile != 6);
+
+        VnEngine eng(cfg);
+        for (int seq_i = 0; seq_i < 500; ++seq_i) {
+            std::string keys;
+            keys.reserve(250);
+            for (int k = 0; k < 250; ++k) {
+                keys.push_back(alphabet[dist(rng)]);
+            }
+            std::string out = simulate(eng, keys);
+            VNWIN_REQUIRE(utf32ToUtf8(utf8ToUtf32(out)) == out);
+        }
+    }
+}
+
 } // namespace
 
 int main() {
     runRound1CasingAndIdentifiers();
     runRound2LiteratureUrlsPathsAndMarkdown();
     runRound3TypoFixesBackspaceAndVniNumbers();
+    runRound4MillionKeystrokeFuzz();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";
         return 1;
     }
-    std::cout << "Audit rounds passed (" << g_checks << " checks)!\n";
+    std::cout << "Audit rounds 1-4 passed (" << g_checks << " deterministic checks + 1,000,000 fuzz keystrokes)!\n";
     return 0;
 }
