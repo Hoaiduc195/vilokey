@@ -627,6 +627,24 @@ void runRound23ScopeAndMemberArrowOperators() {
           "Ví dụ:đi học! Hà Nội -> Đà Nẵng (A->Đi thôi)", "r23-vn-colon-and-arrows");
 }
 
+// ============================================================================
+// ROUND 24: Smart Filename "<stem>.<ext>" Auto-Restore ("test.cpp", "rust.rs")
+// ============================================================================
+void runRound24SmartFilenameStemRestore() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    // Transformed stems followed by known code/document/archive/image extensions restore cleanly!
+    check(telex,
+          "g++ test.cpp && bash test.sh && rustc rust.rs && vim var.json test.conf car.png test.tar.gz ",
+          "g++ test.cpp && bash test.sh && rustc rust.rs && vim var.json test.conf car.png test.tar.gz ",
+          "r24-smart-filenames");
+    check(telex, "test.\b tieengs", "tét tiếng", "r24-dot-backspace-safety");
+
+    // Sloppy Vietnamese sentences without space after '.' ("đi học.về nhà", "ăn cá.rồi ngủ") STAY Vietnamese!
+    check(telex, "ddi hocj.veef nhaf, awn cas.rooif ngur",
+          "đi học.về nhà, ăn cá.rồi ngủ", "r24-vn-sentences-unharmed");
+}
+
 } // namespace
 
 int main() {
@@ -648,6 +666,7 @@ int main() {
     runRound21ShellVarsRegexAndLatex();
     runRound22DotfilesCssClassesEllipsisAndUnits();
     runRound23ScopeAndMemberArrowOperators();
+    runRound24SmartFilenameStemRestore();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

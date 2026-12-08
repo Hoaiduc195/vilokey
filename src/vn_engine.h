@@ -117,6 +117,9 @@ private:
     bool next_arrow_ascii_candidate_ = false;
     std::u32string pending_arrow_word_;
     std::string pending_arrow_raw_;
+    // Remember transformed stem before '.' so filenames like "test.cpp", "test.sh", "rust.rs", "car.png" auto-restore!
+    std::u32string pending_dot_stem_word_;
+    std::string pending_dot_stem_raw_;
 
     void clearWordStateOnly();
 

@@ -138,6 +138,17 @@ bool isStopCoda(const std::u32string& coda) {
     return coda == U"c" || coda == U"ch" || coda == U"k" || coda == U"p" || coda == U"t";
 }
 
+bool isKnownCodeOrFileExtension(std::string_view ext) {
+    static constexpr std::array<std::string_view, 58> kExts = {
+        "c", "h", "cc", "hh", "cpp", "hpp", "cxx", "hxx", "rs", "py", "sh", "bash", "zsh", "fish",
+        "js", "ts", "jsx", "tsx", "mjs", "cjs", "go", "java", "kt", "zig", "lua", "rb", "php", "pl",
+        "css", "scss", "html", "htm", "xml", "json", "jsonc", "yaml", "yml", "toml", "ini", "conf",
+        "cfg", "env", "md", "txt", "log", "csv", "tsv", "sql", "tar", "gz", "xz", "zst", "zip",
+        "png", "jpg", "jpeg", "svg", "pdf"
+    };
+    return std::find(kExts.begin(), kExts.end(), ext) != kExts.end();
+}
+
 // Check "<1+ decimal digits>[d|D|đ|Đ]" for Vietnamese currency amounts like "500đ", "000đ" in "10.000đ"
 bool isDecimalDigitsPlusD(const std::u32string& w, char32_t expected_last_lower) {
     if (w.size() < 2) return false;
@@ -684,6 +695,8 @@ void VnEngine::reset() {
     next_arrow_ascii_candidate_ = false;
     pending_arrow_word_.clear();
     pending_arrow_raw_.clear();
+    pending_dot_stem_word_.clear();
+    pending_dot_stem_raw_.clear();
 }
 
 std::string VnEngine::currentWordUtf8() const {
@@ -722,6 +735,10 @@ void VnEngine::syncRawAfterBackspace(char32_t deleted_cp) {
 
 void VnEngine::onBackspace() {
     if (word_.empty()) {
+        pending_arrow_word_.clear();
+        pending_arrow_raw_.clear();
+        pending_dot_stem_word_.clear();
+        pending_dot_stem_raw_.clear();
         if (last_char_toggled_backtick_) {
             in_backtick_code_ = !in_backtick_code_;
             backtick_fence_len_ = in_backtick_code_ ? 1 : 0;
@@ -1495,6 +1512,40 @@ EditResult VnEngine::processChar(char ch) {
 
     // Word boundary (space, punctuation, symbols): validate complete syllable & auto-restore if needed
     if (!isWordChar(ch)) {
+        // Smart filename "<stem>.<known_ext>" restore (e.g. "test.cpp", "test.sh", "rust.rs", "car.png"):
+        if (!pending_dot_stem_word_.empty() && cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore) {
+            std::string ext_low;
+            ext_low.reserve(raw_.size());
+            for (char rc : raw_) ext_low.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(rc))));
+            if (isKnownCodeOrFileExtension(ext_low)) {
+                std::u32string old_screen = pending_dot_stem_word_;
+                old_screen.push_back(U'.');
+                old_screen.append(word_);
+
+                std::u32string restored = utf8ToUtf32(pending_dot_stem_raw_);
+                restored.push_back(U'.');
+                restored.append(utf8ToUtf32(raw_));
+                restored.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
+
+                pending_dot_stem_word_.clear();
+                pending_dot_stem_raw_.clear();
+                clearWordStateOnly();
+                if (ch == '.') next_dot_ascii_candidate_ = true;
+                return makeDiffResult(old_screen, restored);
+            }
+            pending_dot_stem_word_.clear();
+            pending_dot_stem_raw_.clear();
+        }
+
+        std::u32string next_pending_dot_w;
+        std::string next_pending_dot_r;
+        if (ch == '.' && !word_.empty() && hasActiveTransform() &&
+            isCompleteVietnameseSyllable(word_) &&
+            cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore) {
+            next_pending_dot_w = word_;
+            next_pending_dot_r = raw_;
+        }
+
         // Function-call / array-subscript code context ("max(", "cos(", "pow(", "now(", "test(", "var[0]"):
         // In Vietnamese prose, '(' and '[' are preceded by a space, never glued directly onto an accented word.
         if (cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore &&
@@ -1629,6 +1680,8 @@ EditResult VnEngine::processChar(char ch) {
             consecutive_colons_ = next_colons;
             pending_arrow_word_.clear();
             pending_arrow_raw_.clear();
+            pending_dot_stem_word_.clear();
+            pending_dot_stem_raw_.clear();
             return makeDiffResult(old_word, target);
         }
         clearWordStateOnly();
@@ -1647,6 +1700,8 @@ EditResult VnEngine::processChar(char ch) {
         consecutive_colons_ = next_colons;
         pending_arrow_word_ = std::move(next_pending_arrow_w);
         pending_arrow_raw_ = std::move(next_pending_arrow_r);
+        pending_dot_stem_word_ = std::move(next_pending_dot_w);
+        pending_dot_stem_raw_ = std::move(next_pending_dot_r);
         return {};
     }
 
