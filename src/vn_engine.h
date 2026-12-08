@@ -14,14 +14,19 @@ enum class InputMethod {
 
 struct EngineConfig {
     InputMethod method = InputMethod::Telex;
-    bool modern_tone = true;   // true: hòa -> hoà, thủy -> thuỷ
-    bool spell_check = true;   // avoid transforming obvious non-Vietnamese words
+    bool modern_tone = true;        // true: hoà, thuỷ; false: hòa, thủy
+    bool spell_check = true;        // validate Vietnamese phonology & orthography
+    bool auto_restore = true;       // auto-restore non-Vietnamese words to raw ASCII
+    bool free_tone_marking = true;  // allow tone/modifier keys anywhere in syllable
+    bool standalone_w = true;       // Telex: allow standalone 'w' -> 'ư' at start/onset
+    bool bracket_shortcut = false;  // Telex: optional '[' -> 'ư', ']' -> 'ơ'
 };
 
 struct EditResult {
     bool handled = false;       // false = let the app handle the key normally
     size_t delete_count = 0;    // number of Unicode codepoints to delete before cursor
     std::string commit_text;    // UTF-8 string to insert
+    std::u32string deleted_text; // exact UTF-32 suffix expected before cursor (for safe SurroundingText verification)
 };
 
 class VnEngine {
@@ -35,39 +40,58 @@ public:
     // If handled == false, caller should forward the key normally.
     EditResult processChar(char ch);
 
-    // Notify engine that Backspace was pressed.
+    // Optional word-break commit check (e.g. before non-printable commit keys when safe).
+    // Restores an incomplete transformed word back to raw_ without appending a delimiter, then resets.
+    EditResult flushWordBreak();
+
+    // Notify engine that Backspace was pressed (1 codepoint deleted by app).
     void onBackspace();
 
     // Clear current word buffer (called on Enter, Tab, arrows, Ctrl/Alt, focus change).
     void reset();
 
-    // Current word in UTF-8 (useful for debugging/tests).
+    // Current word in UTF-8 / UTF-32 (useful for debugging/tests/surrounding check).
     std::string currentWordUtf8() const;
+    const std::u32string& currentWordUtf32() const { return word_; }
+    const std::string& currentRawAscii() const { return raw_; }
+
+    // Linguistic helpers exposed for exhaustive unit testing.
+    bool isCompleteVietnameseSyllable(const std::u32string& w) const;
+    bool canRemainVietnameseInProgress(const std::u32string& w) const;
 
 private:
     EngineConfig cfg_;
 
-    // Logical representation of the current word:
-    // Each character is stored as UTF-32 codepoint.
+    // Current displayed word as UTF-32 codepoints.
     std::u32string word_;
-    // Raw keystrokes that produced the current word (for undo / non-Vietnamese restore).
+    // Raw keystrokes that produced the current word (for undo / non-Vietnamese auto-restore).
     std::string raw_;
+    // True if word_[0] ('ư'/'Ư') was produced by a standalone 'w'/'W' rather than 'uw'.
+    bool standalone_w_active_ = false;
+    // Bitmask / flag when user explicitly escaped a Telex/VNI transformation via double key;
+    // suppresses re-applying transformations until word reset.
+    bool escape_locked_ = false;
 
     EditResult makeDiffResult(const std::u32string& old_word, const std::u32string& new_word);
 
-    bool tryApplyTone(int tone);          // 1:sắc, 2:huyền, 3:hỏi, 4:ngã, 5:nặng, 0:clear
-    bool tryApplyCircumflex(char32_t target); // 'a', 'e', 'o' (0 = any valid)
-    bool tryApplyHorn(char32_t target);       // 'o', 'u' (0 = any valid)
-    bool tryApplyBreve();                     // 'a' -> 'ă'
-    bool tryApplyDStroke();                   // 'd' -> 'đ'
-    bool tryStandaloneW();                    // 'w' -> 'ư' (Telex)
+    bool tryApplyTone(int tone, bool consecutive_same_key, bool& out_non_consec_conflict);
+    bool tryApplyCircumflex(char32_t target, bool consecutive_same_key);
+    bool tryApplyHorn(char32_t target, bool consecutive_same_key, char raw_ch);
+    bool tryApplyBreve(bool consecutive_same_key);
+    bool tryApplyDStroke(bool consecutive_same_key);
+    bool tryStandaloneW(bool is_upper);
+    bool tryBracketShortcut(char ch);
 
-    bool isValidVietnameseStructure(const std::u32string& w) const;
+    void normalizeUoCluster();
+    void repositionExistingTone();
+    void syncRawAfterBackspace(char32_t deleted_cp);
+
     int findToneTargetIndex(const std::u32string& w) const;
 };
 
 // UTF-8 <-> UTF-32 helpers
 std::string utf32ToUtf8(const std::u32string& s);
 std::u32string utf8ToUtf32(const std::string& s);
+bool hasVietnameseChars(const std::u32string& w);
 
 } // namespace vnwin

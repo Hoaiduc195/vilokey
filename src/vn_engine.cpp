@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <initializer_list>
+#include <string_view>
 
 namespace vnwin {
 
@@ -93,6 +95,331 @@ char32_t plainBaseChar(int base) {
     }
 }
 
+char32_t tonelessBaseChar(int base) {
+    return (base >= 0 && base < 12) ? kVowelTable[base][0] : U'\0';
+}
+
+bool isFrontVowelBase(int base) {
+    // e(3), ê(4), i(5), y(11)
+    return base == 3 || base == 4 || base == 5 || base == 11;
+}
+
+bool isStopCoda(const std::u32string& coda) {
+    return coda == U"c" || coda == U"ch" || coda == U"p" || coda == U"t";
+}
+
+bool isValidOnset(const std::u32string& onset) {
+    if (onset.empty()) return true;
+    static const std::array<std::u32string_view, 27> kValidOnsets = {
+        U"b", U"c", U"ch", U"d", U"đ", U"g", U"gh", U"gi", U"h", U"k",
+        U"kh", U"l", U"m", U"n", U"ng", U"ngh", U"nh", U"p", U"ph", U"qu",
+        U"r", U"s", U"t", U"th", U"tr", U"v", U"x"
+    };
+    return std::find(kValidOnsets.begin(), kValidOnsets.end(), onset) != kValidOnsets.end();
+}
+
+bool isOnsetPrefix(const std::u32string& s) {
+    // Valid consonant-only prefixes while typing an onset before any vowel
+    static const std::array<std::u32string_view, 28> kPrefixes = {
+        U"b", U"c", U"ch", U"d", U"đ", U"g", U"gh", U"gi", U"h", U"k",
+        U"kh", U"l", U"m", U"n", U"ng", U"ngh", U"nh", U"p", U"ph", U"q", U"qu",
+        U"r", U"s", U"t", U"th", U"tr", U"v", U"x"
+    };
+    return std::find(kPrefixes.begin(), kPrefixes.end(), s) != kPrefixes.end();
+}
+
+bool isValidCoda(const std::u32string& coda) {
+    if (coda.empty()) return true;
+    static const std::array<std::u32string_view, 8> kValidCodas = {
+        U"c", U"ch", U"m", U"n", U"ng", U"nh", U"p", U"t"
+    };
+    return std::find(kValidCodas.begin(), kValidCodas.end(), coda) != kValidCodas.end();
+}
+
+bool codaInList(const std::u32string& coda, std::initializer_list<std::u32string_view> allowed) {
+    for (auto a : allowed) {
+        if (coda == a) return true;
+    }
+    return false;
+}
+
+// Exact Vietnamese rhyme validation: toneless nucleus + coda
+bool isValidCompleteRhyme(const std::u32string& onset,
+                          const std::u32string& nuc,
+                          const std::u32string& coda) {
+    if (nuc.empty()) return false;
+
+    if (nuc.size() == 1) {
+        char32_t v = nuc[0];
+        switch (v) {
+            case U'a':
+                return codaInList(coda, {U"", U"c", U"ch", U"m", U"n", U"ng", U"nh", U"p", U"t"});
+            case U'ă':
+            case U'â':
+                if (coda.empty()) return onset.empty(); // standalone alphabet letter 'ă', 'â'
+                return codaInList(coda, {U"c", U"m", U"n", U"ng", U"p", U"t"});
+            case U'e':
+                return codaInList(coda, {U"", U"c", U"m", U"n", U"ng", U"p", U"t"});
+            case U'ê':
+                return codaInList(coda, {U"", U"c", U"ch", U"m", U"n", U"ng", U"nh", U"p", U"t"});
+            case U'i':
+                return codaInList(coda, {U"", U"c", U"ch", U"m", U"n", U"nh", U"p", U"t"});
+            case U'o':
+            case U'ô':
+            case U'ơ':
+            case U'u':
+                return codaInList(coda, {U"", U"c", U"m", U"n", U"ng", U"p", U"t"});
+            case U'ư':
+                return codaInList(coda, {U"", U"c", U"m", U"n", U"ng", U"p", U"t"});
+            case U'y':
+                return codaInList(coda, {U"", U"c", U"ch", U"m", U"n", U"nh", U"p", U"t"});
+            default:
+                return false;
+        }
+    }
+
+    if (nuc.size() == 2) {
+        // Open-only 2-vowel diphthongs
+        static const std::array<std::u32string_view, 18> kOpen2 = {
+            U"ai", U"ao", U"au", U"ay", U"ây", U"âu", U"eo", U"êu", U"ia",
+            U"iu", U"oi", U"ôi", U"ơi", U"ua", U"ui", U"ưa", U"ưi", U"ưu"
+        };
+        if (std::find(kOpen2.begin(), kOpen2.end(), nuc) != kOpen2.end()) {
+            return coda.empty();
+        }
+        if (nuc == U"uơ") {
+            // "thuở", "huơ"
+            return coda.empty() && (onset == U"th" || onset == U"h");
+        }
+        if (nuc == U"iê" || nuc == U"yê" || nuc == U"uô") {
+            return codaInList(coda, {U"c", U"m", U"n", U"ng", U"p", U"t"});
+        }
+        if (nuc == U"ươ") {
+            if (coda.empty()) return onset.empty() || onset == U"h"; // standalone "ươ" or "hươ"
+            return codaInList(coda, {U"c", U"m", U"n", U"ng", U"p", U"t"});
+        }
+        if (nuc == U"oa") {
+            return codaInList(coda, {U"", U"c", U"ch", U"m", U"n", U"ng", U"nh", U"p", U"t"});
+        }
+        if (nuc == U"oă") {
+            return codaInList(coda, {U"c", U"m", U"n", U"ng", U"p", U"t"});
+        }
+        if (nuc == U"oe") {
+            return codaInList(coda, {U"", U"m", U"n", U"t"});
+        }
+        if (nuc == U"oo") {
+            return codaInList(coda, {U"c", U"ng"});
+        }
+        if (nuc == U"uâ") {
+            return codaInList(coda, {U"c", U"n", U"ng", U"p", U"t"});
+        }
+        if (nuc == U"uê") {
+            return codaInList(coda, {U"", U"ch", U"n", U"nh", U"t"});
+        }
+        if (nuc == U"uy") {
+            return codaInList(coda, {U"", U"c", U"ch", U"m", U"n", U"nh", U"p", U"t"});
+        }
+        return false;
+    }
+
+    if (nuc.size() == 3) {
+        static const std::array<std::u32string_view, 12> kOpen3 = {
+            U"iêu", U"yêu", U"oai", U"oao", U"oay", U"oeo",
+            U"uây", U"uôi", U"uya", U"uyu", U"ươi", U"ươu"
+        };
+        if (std::find(kOpen3.begin(), kOpen3.end(), nuc) != kOpen3.end()) {
+            return coda.empty();
+        }
+        if (nuc == U"uyê") {
+            return codaInList(coda, {U"n", U"t"});
+        }
+        return false;
+    }
+
+    return false;
+}
+
+// Whether (onset, nuc, coda) can still become a valid Vietnamese syllable
+// by adding future modifiers (circumflex/horn/breve) or trailing vowels/codas.
+bool isValidInProgressRhyme(const std::u32string& onset,
+                            const std::u32string& nuc,
+                            const std::u32string& coda) {
+    if (isValidCompleteRhyme(onset, nuc, coda)) return true;
+
+    // Open incomplete prefixes of valid rhymes (before coda or final semivowel is typed)
+    if (coda.empty()) {
+        if (nuc == U"ă" || nuc == U"â" ||
+            nuc == U"iê" || nuc == U"yê" || nuc == U"uô" || nuc == U"ươ" ||
+            nuc == U"uơ" || nuc == U"ưo" || nuc == U"oă" || nuc == U"uâ" ||
+            nuc == U"uyê" || nuc == U"oo") {
+            return true;
+        }
+    }
+
+    // Incomplete plain-vowel clusters waiting for delayed circumflex/horn/breve
+    // e.g. "đien" -> "điên", "đuoc" -> "được"/"đuốc", "đuan" -> "đuân",
+    //      "hoac" -> "hoặc", "thưon" -> "thương", "thuơn" -> "thương",
+    //      "đuye" / "đuyen" / "đuyet" -> "đuyệt", "úe" -> "uế", "uay" -> "uây", "uoi" -> "uôi"/"ươi", "uou" -> "ươu"
+    auto tryUpgraded = [&](const std::u32string& upgraded_nuc) {
+        if (isValidCompleteRhyme(onset, upgraded_nuc, coda)) return true;
+        if (coda.empty() && (upgraded_nuc == U"iê" || upgraded_nuc == U"yê" ||
+                             upgraded_nuc == U"uô" || upgraded_nuc == U"ươ" ||
+                             upgraded_nuc == U"oă" || upgraded_nuc == U"uâ" ||
+                             upgraded_nuc == U"uyê")) {
+            return true;
+        }
+        return false;
+    };
+
+    if (nuc == U"ie") return tryUpgraded(U"iê");
+    if (nuc == U"ye") return tryUpgraded(U"yê");
+    if (nuc == U"uo") return tryUpgraded(U"uô") || tryUpgraded(U"ươ");
+    if (nuc == U"ưo" || nuc == U"uơ") return tryUpgraded(U"ươ");
+    if (nuc == U"ua") return tryUpgraded(U"uâ") || tryUpgraded(U"ưa");
+    if (nuc == U"ue") return tryUpgraded(U"uê");
+    if (nuc == U"oa") return tryUpgraded(U"oă");
+    if (nuc == U"uye") return tryUpgraded(U"uyê");
+    if (nuc == U"uay") return tryUpgraded(U"uây");
+    if (nuc == U"uoi" || nuc == U"ưoi" || nuc == U"uơi") return tryUpgraded(U"uôi") || tryUpgraded(U"ươi");
+    if (nuc == U"uou" || nuc == U"ưou" || nuc == U"uơu") return tryUpgraded(U"ươu");
+    if (nuc == U"ieu") return tryUpgraded(U"iêu");
+    if (nuc == U"yeu") return tryUpgraded(U"yêu");
+
+    return false;
+}
+
+bool checkOrthographicOnsetVowel(const std::u32string& onset, int first_nucleus_base) {
+    if (first_nucleus_base < 0) return true;
+    bool front = isFrontVowelBase(first_nucleus_base);
+    if (onset == U"c") {
+        // In Vietnamese, 'c' never precedes e, ê, i, y
+        return !front;
+    }
+    if (onset == U"k") {
+        // 'k' only precedes e, ê, i, y
+        return front;
+    }
+    if (onset == U"gh" || onset == U"ngh") {
+        // 'gh' and 'ngh' only precede e, ê, i
+        return first_nucleus_base == 3 || first_nucleus_base == 4 || first_nucleus_base == 5;
+    }
+    if (onset == U"g") {
+        // Plain 'g' (not 'gh', not 'gi') can precede a, ă, â, o, ô, ơ, u, ư, or single 'i' ("gì", "gìn"),
+        // never e, ê, y
+        return first_nucleus_base != 3 && first_nucleus_base != 4 && first_nucleus_base != 11;
+    }
+    if (onset == U"ng") {
+        // Plain 'ng' never precedes e, ê, i, y
+        return !front;
+    }
+    return true;
+}
+
+struct ParsedSyllable {
+    bool structurally_parsed = false;
+    bool is_d_abbreviation = false; // e.g., "đ", "đc", "đk", "đt", "đh"
+    bool is_onset_only = false;     // consonant-only prefix like "th", "ng", "ngh"
+    bool is_bare_qu = false;        // "qu" waiting for main vowel
+    std::u32string onset;
+    std::u32string toneless_nucleus;
+    std::u32string coda;
+    int first_nucleus_base = -1;
+    int tone = 0;
+    bool glide_has_stray_tone = false;
+};
+
+ParsedSyllable parseSyllable(const std::u32string& w) {
+    ParsedSyllable ps;
+    if (w.empty()) return ps;
+
+    std::u32string lw;
+    lw.reserve(w.size());
+    for (char32_t c : w) lw.push_back(toLowerVn(c));
+
+    // Reject digits or non-letters
+    for (char32_t c : lw) {
+        if (c >= U'a' && c <= U'z') {
+            if (c == U'f' || c == U'j' || c == U'w' || c == U'z') return ps;
+            continue;
+        }
+        if (c == U'đ' || decodeVowel(c).base >= 0) continue;
+        return ps;
+    }
+
+    int first_v = -1, last_v = -1;
+    for (int i = 0; i < static_cast<int>(lw.size()); ++i) {
+        if (decodeVowel(lw[i]).base >= 0) {
+            if (first_v == -1) first_v = i;
+            last_v = i;
+        }
+    }
+
+    if (first_v == -1) {
+        // No vowels at all
+        if (lw[0] == U'đ') {
+            // Intentional Vietnamese abbreviation starting with 'đ' ("đ", "đc", "đk", "đt", "đh", "đn"...)
+            ps.structurally_parsed = true;
+            ps.is_d_abbreviation = true;
+            return ps;
+        }
+        if (isOnsetPrefix(lw)) {
+            ps.structurally_parsed = true;
+            ps.is_onset_only = true;
+            return ps;
+        }
+        return ps;
+    }
+
+    // Vowels must be contiguous
+    for (int i = first_v; i <= last_v; ++i) {
+        if (decodeVowel(lw[i]).base < 0) return ps;
+    }
+
+    ps.onset = lw.substr(0, first_v);
+    ps.coda = lw.substr(last_v + 1);
+    int nuc_start = first_v;
+
+    // Handle 'qu'
+    if (ps.onset == U"q") {
+        VowelInfo u_vi = decodeVowel(lw[nuc_start]);
+        if (u_vi.base != 9) return ps; // 'q' must be followed by plain 'u' (never 'ư')
+        ps.onset = U"qu";
+        ++nuc_start;
+        if (nuc_start > last_v) {
+            // Bare "qu" (e.g. while typing "quá")
+            if (!ps.coda.empty()) return ps;
+            ps.structurally_parsed = true;
+            ps.is_bare_qu = true;
+            ps.tone = u_vi.tone;
+            return ps;
+        }
+        if (u_vi.tone != 0) ps.glide_has_stray_tone = true;
+    } else if (ps.onset == U"g" && (last_v - nuc_start + 1) >= 2) {
+        VowelInfo i_vi = decodeVowel(lw[nuc_start]);
+        if (i_vi.base == 5) {
+            ps.onset = U"gi";
+            ++nuc_start;
+            if (i_vi.tone != 0) ps.glide_has_stray_tone = true;
+        }
+    }
+
+    if (!isValidOnset(ps.onset)) return ps;
+    if (!isValidCoda(ps.coda)) return ps;
+
+    int nuc_len = last_v - nuc_start + 1;
+    if (nuc_len < 1 || nuc_len > 3) return ps;
+
+    ps.first_nucleus_base = decodeVowel(lw[nuc_start]).base;
+    for (int i = nuc_start; i <= last_v; ++i) {
+        VowelInfo vi = decodeVowel(lw[i]);
+        ps.toneless_nucleus.push_back(tonelessBaseChar(vi.base));
+        if (vi.tone != 0) ps.tone = vi.tone;
+    }
+
+    ps.structurally_parsed = true;
+    return ps;
+}
+
 void appendUtf8(std::string& out, char32_t cp) {
     if (cp <= 0x7F) {
         out.push_back(static_cast<char>(cp));
@@ -111,7 +438,68 @@ void appendUtf8(std::string& out, char32_t cp) {
     }
 }
 
+std::string rebuildCanonicalRaw(const std::u32string& word,
+                                InputMethod method,
+                                bool first_char_standalone_w) {
+    std::string out;
+    int saved_tone = 0;
+    for (size_t i = 0; i < word.size(); ++i) {
+        char32_t cp = word[i];
+        if (cp <= 0x7F) {
+            out.push_back(static_cast<char>(cp));
+            continue;
+        }
+        if (cp == U'đ') {
+            out += (method == InputMethod::Telex) ? "dd" : "d9";
+            continue;
+        }
+        if (cp == U'Đ') {
+            out += (method == InputMethod::Telex) ? "Dd" : "D9";
+            continue;
+        }
+        VowelInfo vi = decodeVowel(cp);
+        if (vi.base < 0) continue;
+        if (vi.tone != 0) saved_tone = vi.tone;
+
+        if (i == 0 && first_char_standalone_w && vi.base == 10 && method == InputMethod::Telex) {
+            out.push_back(vi.upper ? 'W' : 'w');
+            continue;
+        }
+
+        char p = static_cast<char>(plainBaseChar(vi.base));
+        if (vi.upper) p = static_cast<char>(std::toupper(static_cast<unsigned char>(p)));
+        out.push_back(p);
+
+        if (method == InputMethod::Telex) {
+            if (vi.base == 1 || vi.base == 8 || vi.base == 10) out.push_back('w');
+            else if (vi.base == 2) out.push_back('a');
+            else if (vi.base == 4) out.push_back('e');
+            else if (vi.base == 7) out.push_back('o');
+        } else {
+            if (vi.base == 1) out.push_back('8');
+            else if (vi.base == 2 || vi.base == 4 || vi.base == 7) out.push_back('6');
+            else if (vi.base == 8 || vi.base == 10) out.push_back('7');
+        }
+    }
+    if (saved_tone != 0) {
+        if (method == InputMethod::Telex) {
+            constexpr char kToneKeys[6] = {'\0', 's', 'f', 'r', 'x', 'j'};
+            out.push_back(kToneKeys[saved_tone]);
+        } else {
+            out.push_back(static_cast<char>('0' + saved_tone));
+        }
+    }
+    return out;
+}
+
 } // namespace
+
+bool hasVietnameseChars(const std::u32string& w) {
+    for (char32_t cp : w) {
+        if (cp > 0x7F) return true;
+    }
+    return false;
+}
 
 std::string utf32ToUtf8(const std::u32string& s) {
     std::string out;
@@ -161,19 +549,52 @@ void VnEngine::setConfig(const EngineConfig& cfg) {
 void VnEngine::reset() {
     word_.clear();
     raw_.clear();
+    standalone_w_active_ = false;
+    escape_locked_ = false;
 }
 
 std::string VnEngine::currentWordUtf8() const {
     return utf32ToUtf8(word_);
 }
 
+void VnEngine::syncRawAfterBackspace(char32_t deleted_cp) {
+    if (word_.empty()) {
+        reset();
+        return;
+    }
+
+    // If remaining word is pure ASCII, its raw representation is simply itself
+    if (!hasVietnameseChars(word_)) {
+        raw_ = utf32ToUtf8(word_);
+        standalone_w_active_ = false;
+        return;
+    }
+
+    // If the deleted character was a plain ASCII letter (e.g. coda consonant 'g' in "tiếng"),
+    // remove its last matching occurrence from raw_ to preserve exact original casing.
+    if (deleted_cp <= 0x7F) {
+        char target = static_cast<char>(std::tolower(static_cast<unsigned char>(deleted_cp)));
+        for (int i = static_cast<int>(raw_.size()) - 1; i >= 0; --i) {
+            if (static_cast<char>(std::tolower(static_cast<unsigned char>(raw_[i]))) == target) {
+                raw_.erase(static_cast<size_t>(i), 1);
+                return;
+            }
+        }
+    }
+
+    // Deleted character was a modified/accented character while other Vietnamese chars remain:
+    // rebuild clean canonical raw string for the remaining word.
+    raw_ = rebuildCanonicalRaw(word_, cfg_.method, standalone_w_active_);
+}
+
 void VnEngine::onBackspace() {
-    if (!word_.empty()) {
-        word_.pop_back();
+    if (word_.empty()) {
+        reset();
+        return;
     }
-    if (!raw_.empty()) {
-        raw_.pop_back();
-    }
+    char32_t deleted = word_.back();
+    word_.pop_back();
+    syncRawAfterBackspace(deleted);
 }
 
 EditResult VnEngine::makeDiffResult(const std::u32string& old_word, const std::u32string& new_word) {
@@ -185,76 +606,51 @@ EditResult VnEngine::makeDiffResult(const std::u32string& old_word, const std::u
     EditResult res;
     res.handled = true;
     res.delete_count = old_word.size() - lcp;
+    res.deleted_text = old_word.substr(lcp);
     res.commit_text = utf32ToUtf8(new_word.substr(lcp));
     return res;
 }
 
-bool VnEngine::isValidVietnameseStructure(const std::u32string& w) const {
-    if (w.empty()) return false;
+bool VnEngine::isCompleteVietnameseSyllable(const std::u32string& w) const {
+    ParsedSyllable ps = parseSyllable(w);
+    if (!ps.structurally_parsed) return false;
+    if (ps.is_d_abbreviation) return true;
+    if (ps.is_onset_only || ps.is_bare_qu) return false;
+    if (ps.glide_has_stray_tone) return false;
 
-    std::u32string lw;
-    lw.reserve(w.size());
-    for (char32_t c : w) lw.push_back(toLowerVn(c));
-
-    // Reject digits inside word
-    for (char32_t c : lw) {
-        if (c >= U'0' && c <= U'9') return false;
+    if (!checkOrthographicOnsetVowel(ps.onset, ps.first_nucleus_base)) {
+        return false;
     }
 
-    // Foreign letters never appearing in Vietnamese words (unless raw input)
-    for (char32_t c : lw) {
-        if (c == U'f' || c == U'j' || c == U'w' || c == U'z') return false;
+    if (!isValidCompleteRhyme(ps.onset, ps.toneless_nucleus, ps.coda)) {
+        return false;
     }
 
-    // Find vowel span
-    int first_v = -1, last_v = -1;
-    for (int i = 0; i < static_cast<int>(lw.size()); ++i) {
-        if (decodeVowel(lw[i]).base >= 0) {
-            if (first_v == -1) first_v = i;
-            last_v = i;
-        }
-    }
-    // Allow standalone 'đ' or 'd'
-    if (first_v == -1) {
-        return lw == U"đ" || lw == U"d";
+    // Stop codas (-c, -ch, -p, -t) strictly require sắc (1) or nặng (5) when complete!
+    if (isStopCoda(ps.coda) && ps.tone != 1 && ps.tone != 5) {
+        return false;
     }
 
-    // Check 'qu' and 'gi' consonant clusters
-    if (first_v > 0 && lw[first_v - 1] == U'q' && decodeVowel(lw[first_v]).base == 9) {
-        // 'qu' must be followed by another vowel if it has more vowels, or just 'qu'
+    return true;
+}
+
+bool VnEngine::canRemainVietnameseInProgress(const std::u32string& w) const {
+    ParsedSyllable ps = parseSyllable(w);
+    if (!ps.structurally_parsed) return false;
+    if (ps.is_d_abbreviation || ps.is_onset_only || ps.is_bare_qu) return true;
+
+    if (!checkOrthographicOnsetVowel(ps.onset, ps.first_nucleus_base)) {
+        return false;
     }
 
-    // Vowels must be contiguous
-    for (int i = first_v; i <= last_v; ++i) {
-        if (decodeVowel(lw[i]).base < 0) return false;
+    if (!isValidInProgressRhyme(ps.onset, ps.toneless_nucleus, ps.coda)) {
+        return false;
     }
 
-    // Max 3 vowels in Vietnamese (e.g., uye, uoi, uai, oai, iêu, yêu, ưu...)
-    int v_count = last_v - first_v + 1;
-    if (v_count > 3) return false;
-
-    // Validate onset consonant
-    std::u32string onset = lw.substr(0, first_v);
-    if (!onset.empty()) {
-        static const std::vector<std::u32string> kValidOnsets = {
-            U"b", U"c", U"ch", U"d", U"đ", U"g", U"gh", U"gi", U"h", U"k",
-            U"kh", U"l", U"m", U"n", U"ng", U"ngh", U"nh", U"p", U"ph", U"q",
-            U"r", U"s", U"t", U"th", U"tr", U"v", U"x"
-        };
-        if (std::find(kValidOnsets.begin(), kValidOnsets.end(), onset) == kValidOnsets.end()) {
-            return false;
-        }
-    }
-
-    // Validate coda consonant
-    std::u32string coda = lw.substr(last_v + 1);
-    if (!coda.empty()) {
-        static const std::vector<std::u32string> kValidCodas = {
-            U"c", U"ch", U"m", U"n", U"ng", U"nh", U"p", U"t"
-        };
-        if (std::find(kValidCodas.begin(), kValidCodas.end(), coda) == kValidCodas.end()) {
-            return false;
-        }
+    // Every coda starting with c/p/t is a stop coda; tones huyền (2), hỏi (3), ngã (4)
+    // can NEVER be valid on a stop coda (whereas tone 0 is allowed mid-word before typing s/j).
+    if (isStopCoda(ps.coda) && (ps.tone == 2 || ps.tone == 3 || ps.tone == 4)) {
+        return false;
     }
 
     return true;
@@ -269,7 +665,7 @@ int VnEngine::findToneTargetIndex(const std::u32string& w) const {
     }
     if (v_idx.empty()) return -1;
 
-    // Handle 'qu' and 'gi' where u/i acts as consonant when followed by another vowel
+    // Handle 'qu' and 'gi' where u/i acts as consonant glide when followed by another vowel
     if (v_idx.size() >= 2) {
         int i0 = v_idx[0];
         if (i0 > 0) {
@@ -315,18 +711,69 @@ int VnEngine::findToneTargetIndex(const std::u32string& w) const {
         return cfg_.modern_tone ? v_idx[1] : v_idx[0];
     }
 
-    // ia, ua, ưa, ai, ao, au, ay, eo, iu, oi, ui, ...
+    // ia, ua, ai, ao, au, ay, eo, iu, oi, ui, ...
     return v_idx[0];
 }
 
-bool VnEngine::tryApplyTone(int tone) {
+void VnEngine::normalizeUoCluster() {
+    // Auto-complete "ưo" -> "ươ" and "uơ" -> "ươ" whenever followed by a coda or 3rd vowel
+    for (size_t i = 0; i + 2 < word_.size(); ++i) {
+        VowelInfo v0 = decodeVowel(word_[i]);
+        VowelInfo v1 = decodeVowel(word_[i + 1]);
+        if (v0.base < 0 || v1.base < 0) continue;
+        // Skip 'u' in 'qu'
+        if (i > 0 && toLowerVn(word_[i - 1]) == U'q') continue;
+
+        if (v0.base == 10 && v1.base == 6) {
+            // "ưo" + char -> "ươ" + char
+            word_[i + 1] = encodeVowel(8, v1.tone, v1.upper);
+        } else if (v0.base == 9 && v1.base == 8) {
+            // "uơ" + char (e.g. "thuơ" + 'n' -> "thươn", "huơ" + 'u' -> "hươu")
+            word_[i] = encodeVowel(10, v0.tone, v0.upper);
+        }
+    }
+}
+
+void VnEngine::repositionExistingTone() {
+    int existing_tone = 0;
+    int tone_count = 0;
+    for (char32_t c : word_) {
+        VowelInfo vi = decodeVowel(c);
+        if (vi.base >= 0 && vi.tone != 0) {
+            existing_tone = vi.tone;
+            ++tone_count;
+        }
+    }
+    if (existing_tone == 0) return;
+
+    int target = findToneTargetIndex(word_);
+    if (target < 0) return;
+
+    if (tone_count == 1 && decodeVowel(word_[target]).tone == existing_tone) {
+        return; // Already at the optimal position
+    }
+
+    for (size_t i = 0; i < word_.size(); ++i) {
+        VowelInfo vi = decodeVowel(word_[i]);
+        if (vi.base >= 0) {
+            int new_t = (static_cast<int>(i) == target) ? existing_tone : 0;
+            word_[i] = encodeVowel(vi.base, new_t, vi.upper);
+        }
+    }
+}
+
+bool VnEngine::tryApplyTone(int tone, bool consecutive_same_key, bool& out_non_consec_conflict) {
+    out_non_consec_conflict = false;
+    if (!cfg_.free_tone_marking && !word_.empty() && decodeVowel(word_.back()).base < 0) {
+        return false;
+    }
+
     int target = findToneTargetIndex(word_);
     if (target < 0) return false;
 
-    // Clear existing tones on all vowels first
     int current_tone = 0;
-    for (size_t i = 0; i < word_.size(); ++i) {
-        VowelInfo vi = decodeVowel(word_[i]);
+    for (char32_t c : word_) {
+        VowelInfo vi = decodeVowel(c);
         if (vi.base >= 0 && vi.tone != 0) {
             current_tone = vi.tone;
         }
@@ -334,24 +781,29 @@ bool VnEngine::tryApplyTone(int tone) {
 
     if (tone == 0) {
         if (current_tone == 0) return false;
-        for (size_t i = 0; i < word_.size(); ++i) {
-            VowelInfo vi = decodeVowel(word_[i]);
+        for (char32_t& c : word_) {
+            VowelInfo vi = decodeVowel(c);
             if (vi.base >= 0 && vi.tone != 0) {
-                word_[i] = encodeVowel(vi.base, 0, vi.upper);
+                c = encodeVowel(vi.base, 0, vi.upper);
             }
         }
         return true;
     }
 
-    // Undo if pressing the exact same tone key again!
     if (current_tone == tone) {
-        for (size_t i = 0; i < word_.size(); ++i) {
-            VowelInfo vi = decodeVowel(word_[i]);
-            if (vi.base >= 0 && vi.tone != 0) {
-                word_[i] = encodeVowel(vi.base, 0, vi.upper);
+        if (consecutive_same_key) {
+            // Deliberate double-key undo (e.g. "ass" -> "as", "giff" -> "gif")
+            for (char32_t& c : word_) {
+                VowelInfo vi = decodeVowel(c);
+                if (vi.base >= 0 && vi.tone != 0) {
+                    c = encodeVowel(vi.base, 0, vi.upper);
+                }
             }
+            return false; // Caller detects word_ != saved -> undid = true
         }
-        return false; // Caller will append the literal key
+        // Non-consecutive duplicate tone key (e.g. "tests", "lists", "posts", "hosts")
+        out_non_consec_conflict = true;
+        return false;
     }
 
     for (size_t i = 0; i < word_.size(); ++i) {
@@ -364,132 +816,297 @@ bool VnEngine::tryApplyTone(int tone) {
     return true;
 }
 
-bool VnEngine::tryApplyCircumflex(char32_t target) {
-    // a->â(2), e->ê(4), o->ô(7)
-    for (int i = static_cast<int>(word_.size()) - 1; i >= 0; --i) {
+bool VnEngine::tryApplyCircumflex(char32_t target, bool consecutive_same_key) {
+    if (!cfg_.free_tone_marking && !word_.empty() && decodeVowel(word_.back()).base < 0) {
+        return false;
+    }
+
+    // Only examine vowels within the contiguous vowel cluster
+    int first_v = -1, last_v = -1;
+    for (int i = 0; i < static_cast<int>(word_.size()); ++i) {
+        if (decodeVowel(word_[i]).base >= 0) {
+            if (first_v == -1) first_v = i;
+            last_v = i;
+        } else if (first_v != -1) {
+            break;
+        }
+    }
+    if (first_v == -1) return false;
+
+    for (int i = last_v; i >= first_v; --i) {
         VowelInfo vi = decodeVowel(word_[i]);
         if (vi.base < 0) continue;
         char32_t plain = plainBaseChar(vi.base);
         if (target != 0 && plain != target) continue;
 
-        int new_base = -1;
-        if (plain == U'a') new_base = (vi.base == 2) ? 0 : 2;
-        else if (plain == U'e') new_base = (vi.base == 4) ? 3 : 4;
-        else if (plain == U'o') new_base = (vi.base == 7) ? 6 : 7;
+        int circum_base = -1;
+        int plain_base = -1;
+        if (plain == U'a') { circum_base = 2; plain_base = 0; }
+        else if (plain == U'e') { circum_base = 4; plain_base = 3; }
+        else if (plain == U'o') { circum_base = 7; plain_base = 6; }
 
-        if (new_base >= 0) {
-            bool is_undo = (new_base == 0 || new_base == 3 || new_base == 6);
-            word_[i] = encodeVowel(new_base, vi.tone, vi.upper);
-            if (is_undo) return false; // Undo: let caller append literal char
-            // Re-position tone in case modified vowel changed target
-            int existing_tone = 0;
-            for (char32_t c : word_) {
-                int t = decodeVowel(c).tone;
-                if (t != 0) existing_tone = t;
+        if (circum_base < 0) continue;
+
+        if (vi.base == circum_base) {
+            if (!consecutive_same_key) return false;
+            word_[i] = encodeVowel(plain_base, vi.tone, vi.upper);
+            return false; // Undo: caller appends literal key
+        }
+
+        word_[i] = encodeVowel(circum_base, vi.tone, vi.upper);
+        repositionExistingTone();
+        return true;
+    }
+    return false;
+}
+
+bool VnEngine::tryApplyBreve(bool consecutive_same_key) {
+    if (!cfg_.free_tone_marking && !word_.empty() && decodeVowel(word_.back()).base < 0) {
+        return false;
+    }
+
+    for (int i = static_cast<int>(word_.size()) - 1; i >= 0; --i) {
+        VowelInfo vi = decodeVowel(word_[i]);
+        if (vi.base == 0 || vi.base == 1 || vi.base == 2) {
+            if (vi.base == 1) {
+                if (!consecutive_same_key) return false;
+                word_[i] = encodeVowel(0, vi.tone, vi.upper);
+                return false; // Undo
             }
-            if (existing_tone != 0) {
-                int nt = findToneTargetIndex(word_);
-                for (size_t j = 0; j < word_.size(); ++j) {
-                    VowelInfo vj = decodeVowel(word_[j]);
-                    if (vj.base >= 0) {
-                        word_[j] = encodeVowel(vj.base, (static_cast<int>(j) == nt) ? existing_tone : 0, vj.upper);
-                    }
-                }
-            }
+            word_[i] = encodeVowel(1, vi.tone, vi.upper);
+            repositionExistingTone();
             return true;
         }
     }
     return false;
 }
 
-bool VnEngine::tryApplyBreve() {
-    for (int i = static_cast<int>(word_.size()) - 1; i >= 0; --i) {
-        VowelInfo vi = decodeVowel(word_[i]);
-        if (vi.base == 0 || vi.base == 1) {
-            bool is_undo = (vi.base == 1);
-            word_[i] = encodeVowel(is_undo ? 0 : 1, vi.tone, vi.upper);
-            return !is_undo;
+bool VnEngine::tryApplyHorn(char32_t target, bool consecutive_same_key, char /*raw_ch*/) {
+    if (!cfg_.free_tone_marking && !word_.empty() && decodeVowel(word_.back()).base < 0) {
+        return false;
+    }
+
+    // Collect active vowel indices (excluding 'u' of 'qu' and 'i' of 'gi'+vowel)
+    std::vector<int> v_idx;
+    for (int i = 0; i < static_cast<int>(word_.size()); ++i) {
+        if (decodeVowel(word_[i]).base >= 0) {
+            v_idx.push_back(i);
         }
     }
-    return false;
-}
+    if (v_idx.empty()) return false;
 
-bool VnEngine::tryApplyHorn(char32_t target) {
-    // Handle 'uo' -> 'ươ' when typing w/7
-    bool changed = false;
-    bool undid = false;
-    for (int i = static_cast<int>(word_.size()) - 1; i >= 0; --i) {
+    if (v_idx.size() >= 2) {
+        int i0 = v_idx[0];
+        if (i0 > 0) {
+            char32_t prev = toLowerVn(word_[i0 - 1]);
+            int b0 = decodeVowel(word_[i0]).base;
+            if ((prev == U'q' && b0 == 9) || (prev == U'g' && b0 == 5)) {
+                v_idx.erase(v_idx.begin());
+            }
+        }
+    }
+    if (v_idx.empty()) return false;
+
+    // 1. In Telex ('w', target == 0): "oa" / "oă" / "oâ" must fall through to breve ("hoặc", "xoắn"), never "*ơa"
+    if (target == 0 && v_idx.size() >= 2) {
+        char32_t p0 = plainBaseChar(decodeVowel(word_[v_idx[0]]).base);
+        char32_t p1 = plainBaseChar(decodeVowel(word_[v_idx[1]]).base);
+        if (p0 == U'o' && (p1 == U'a' || p1 == U'e')) {
+            return false;
+        }
+    }
+
+    // 2. Check "uo" / "ưo" / "uơ" / "ươ" cluster at the start of active vowels
+    //    (covers "thuowng", "truongw", "truwowngf", "nguoiw", "huouw", "ruouw", "thuowr", "huow")
+    if (v_idx.size() >= 2) {
+        int idx0 = v_idx[0];
+        int idx1 = v_idx[1];
+        VowelInfo v0 = decodeVowel(word_[idx0]);
+        VowelInfo v1 = decodeVowel(word_[idx1]);
+        if (plainBaseChar(v0.base) == U'u' && plainBaseChar(v1.base) == U'o') {
+            std::u32string onset;
+            for (int k = 0; k < idx0; ++k) onset.push_back(toLowerVn(word_[k]));
+            bool has_after_o = (idx1 + 1 < static_cast<int>(word_.size()));
+            bool is_thuo_huo_open = !has_after_o && (onset == U"th" || onset == U"h");
+
+            // Already fully horned ("ươ", or open "thuơ"/"huơ")
+            if ((v0.base == 10 && v1.base == 8) || (is_thuo_huo_open && v0.base == 9 && v1.base == 8)) {
+                if (!consecutive_same_key) return false;
+                word_[idx0] = encodeVowel(9, v0.tone, v0.upper);
+                word_[idx1] = encodeVowel(6, v1.tone, v1.upper);
+                repositionExistingTone();
+                return false; // Undo -> caller appends 'w'/'7'
+            }
+
+            // Partial "ưo" (e.g. "trưo" + 'w' -> "trươ")
+            if (v0.base == 10 && v1.base != 8) {
+                word_[idx1] = encodeVowel(8, v1.tone, v1.upper);
+                repositionExistingTone();
+                return true;
+            }
+
+            // Plain "uo" -> "thuơ"/"huơ" (if open th/h) or "ươ" (otherwise)
+            if (!is_thuo_huo_open) {
+                word_[idx0] = encodeVowel(10, v0.tone, v0.upper);
+            }
+            word_[idx1] = encodeVowel(8, v1.tone, v1.upper);
+            repositionExistingTone();
+            return true;
+        }
+    }
+
+    // 3. Check "ua" / "ưa" (non-qu, since 'qu' was already stripped above): target 'u' <-> 'ư' ("mưa", "giữa")
+    if (v_idx.size() == 2) {
+        int idx0 = v_idx[0];
+        int idx1 = v_idx[1];
+        VowelInfo v0 = decodeVowel(word_[idx0]);
+        VowelInfo v1 = decodeVowel(word_[idx1]);
+        if (plainBaseChar(v0.base) == U'u' && plainBaseChar(v1.base) == U'a') {
+            if (v0.base == 10) {
+                if (!consecutive_same_key) return false;
+                word_[idx0] = encodeVowel(9, v0.tone, v0.upper);
+                repositionExistingTone();
+                return false; // Undo
+            }
+            word_[idx0] = encodeVowel(10, v0.tone, v0.upper);
+            repositionExistingTone();
+            return true;
+        }
+    }
+
+    // 4. Single target vowel ('o'/'ô'/'ơ' or 'u'/'ư') from right to left among active vowels
+    for (int k = static_cast<int>(v_idx.size()) - 1; k >= 0; --k) {
+        int i = v_idx[k];
         VowelInfo vi = decodeVowel(word_[i]);
-        if (vi.base < 0) continue;
         char32_t plain = plainBaseChar(vi.base);
         if (target != 0 && plain != target) continue;
 
         if (plain == U'o') {
             if (vi.base == 8) {
+                if (!consecutive_same_key) return false;
                 word_[i] = encodeVowel(6, vi.tone, vi.upper);
-                undid = true;
-            } else {
-                word_[i] = encodeVowel(8, vi.tone, vi.upper);
-                changed = true;
+                repositionExistingTone();
+                return false; // Undo
             }
-        } else if (plain == U'u') {
-            // Skip 'u' in 'qu'
-            if (i > 0 && toLowerVn(word_[i - 1]) == U'q') continue;
-            if (vi.base == 10) {
-                word_[i] = encodeVowel(9, vi.tone, vi.upper);
-                undid = true;
-            } else {
-                word_[i] = encodeVowel(10, vi.tone, vi.upper);
-                changed = true;
-            }
-        }
-        // If we just turned 'o' into 'ơ' and preceding char is 'u', turn 'u' into 'ư' too (ươ)
-        if (changed && plain == U'o' && i > 0) {
-            VowelInfo prev = decodeVowel(word_[i - 1]);
-            if (prev.base == 9) {
-                if (!(i - 1 > 0 && toLowerVn(word_[i - 2]) == U'q')) {
-                    word_[i - 1] = encodeVowel(10, prev.tone, prev.upper);
-                }
-            }
-            break;
-        }
-        if (changed || undid) break;
-    }
-    return changed && !undid;
-}
-
-bool VnEngine::tryApplyDStroke() {
-    for (int i = static_cast<int>(word_.size()) - 1; i >= 0; --i) {
-        if (word_[i] == U'd' || word_[i] == U'D') {
-            bool upper = (word_[i] == U'D');
-            word_[i] = upper ? U'Đ' : U'đ';
+            word_[i] = encodeVowel(8, vi.tone, vi.upper);
+            repositionExistingTone();
             return true;
         }
-        if (word_[i] == U'đ' || word_[i] == U'Đ') {
-            bool upper = (word_[i] == U'Đ');
-            word_[i] = upper ? U'D' : U'd';
-            return false; // Undo: append literal 'd'
+        if (plain == U'u') {
+            if (vi.base == 10) {
+                if (!consecutive_same_key) return false;
+                word_[i] = encodeVowel(9, vi.tone, vi.upper);
+                repositionExistingTone();
+                return false; // Undo
+            }
+            word_[i] = encodeVowel(10, vi.tone, vi.upper);
+            repositionExistingTone();
+            return true;
         }
+    }
+
+    return false;
+}
+
+bool VnEngine::tryApplyDStroke(bool consecutive_same_key) {
+    if (word_.empty()) return false;
+    if (!cfg_.free_tone_marking && word_.size() > 1) return false;
+
+    // In Vietnamese, 'đ'/'Đ' only ever occurs at the initial position (index 0)
+    if (word_[0] == U'd' || word_[0] == U'D') {
+        bool upper = (word_[0] == U'D');
+        word_[0] = upper ? U'Đ' : U'đ';
+        return true;
+    }
+    if (word_[0] == U'đ' || word_[0] == U'Đ') {
+        if (!consecutive_same_key) return false;
+        bool upper = (word_[0] == U'Đ');
+        word_[0] = upper ? U'D' : U'd';
+        return false; // Undo: append literal 'd'/'D'
     }
     return false;
 }
 
-bool VnEngine::tryStandaloneW() {
-    // Only convert 'w' -> 'ư' if word is empty or ends with a consonant (not 'q')
+bool VnEngine::tryStandaloneW(bool is_upper) {
+    if (!cfg_.standalone_w) return false;
+
+    // Convert 'w' -> 'ư' if word is empty or consists of a valid Vietnamese consonant onset (except 'q')
     if (word_.empty()) {
-        word_.push_back(U'ư');
+        word_.push_back(is_upper ? U'Ư' : U'ư');
+        standalone_w_active_ = true;
         return true;
     }
-    char32_t last = toLowerVn(word_.back());
-    if (decodeVowel(last).base < 0 && last != U'q' && isWordChar(static_cast<char>(last <= 127 ? last : 'a'))) {
-        word_.push_back(U'ư');
+
+    std::u32string lw;
+    for (char32_t c : word_) {
+        if (decodeVowel(c).base >= 0) return false;
+        lw.push_back(toLowerVn(c));
+    }
+    if (lw != U"q" && isValidOnset(lw)) {
+        word_.push_back(is_upper ? U'Ư' : U'ư');
         return true;
     }
     return false;
+}
+
+bool VnEngine::tryBracketShortcut(char ch) {
+    if (!cfg_.bracket_shortcut || cfg_.method != InputMethod::Telex) return false;
+    if (ch != '[' && ch != ']' && ch != '{' && ch != '}') return false;
+
+    // Consecutive double bracket escapes to literal single bracket: "[[" -> "[", "]]" -> "]"
+    if (!raw_.empty() && raw_.back() == ch && !word_.empty()) {
+        char32_t last = word_.back();
+        if ((ch == '[' && last == U'ư') || (ch == ']' && last == U'ơ') ||
+            (ch == '{' && last == U'Ư') || (ch == '}' && last == U'Ơ')) {
+            word_.back() = static_cast<char32_t>(ch);
+            escape_locked_ = true;
+            return true;
+        }
+    }
+
+    if (ch == '[') word_.push_back(U'ư');
+    else if (ch == ']') word_.push_back(U'ơ');
+    else if (ch == '{') word_.push_back(U'Ư');
+    else if (ch == '}') word_.push_back(U'Ơ');
+
+    normalizeUoCluster();
+    repositionExistingTone();
+    return true;
+}
+
+EditResult VnEngine::flushWordBreak() {
+    if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
+        hasVietnameseChars(word_) && !isCompleteVietnameseSyllable(word_)) {
+        std::u32string old_word = word_;
+        std::u32string raw32 = utf8ToUtf32(raw_);
+        reset();
+        return makeDiffResult(old_word, raw32);
+    }
+    reset();
+    return {};
 }
 
 EditResult VnEngine::processChar(char ch) {
+    // Optional bracket shortcut ('[' -> 'ư', ']' -> 'ơ') in Telex mode
+    if (cfg_.bracket_shortcut && cfg_.method == InputMethod::Telex &&
+        (ch == '[' || ch == ']' || ch == '{' || ch == '}')) {
+        std::u32string old_word = word_;
+        if (!escape_locked_ && tryBracketShortcut(ch)) {
+            raw_.push_back(ch);
+            return makeDiffResult(old_word, word_);
+        }
+    }
+
+    // Word boundary (space, punctuation, symbols): validate complete syllable & auto-restore if needed
     if (!isWordChar(ch)) {
+        if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
+            hasVietnameseChars(word_) && !isCompleteVietnameseSyllable(word_)) {
+            std::u32string old_word = word_;
+            std::u32string target = utf8ToUtf32(raw_);
+            target.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
+            reset();
+            return makeDiffResult(old_word, target);
+        }
         reset();
         return {};
     }
@@ -497,8 +1114,29 @@ EditResult VnEngine::processChar(char ch) {
     std::u32string old_word = word_;
     char low = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     bool is_upper = (ch >= 'A' && ch <= 'Z');
+    bool is_digit = (ch >= '0' && ch <= '9');
 
-    // If word already contains digits, don't apply Vietnamese rules
+    // Once user explicitly escaped a Telex/VNI sequence in this word, pass remaining chars literally
+    if (escape_locked_) {
+        word_.push_back(static_cast<char32_t>(ch));
+        raw_.push_back(ch);
+        return {};
+    }
+
+    // Digits inside a word:
+    // - In Telex mode, digits never represent tones/modifiers; if word already has Vietnamese chars
+    //   (e.g. "w3c", "web3", "aa1"), auto-restore to raw ASCII immediately.
+    if (cfg_.method == InputMethod::Telex && is_digit) {
+        raw_.push_back(ch);
+        if (cfg_.spell_check && cfg_.auto_restore && hasVietnameseChars(word_)) {
+            word_ = utf8ToUtf32(raw_);
+            escape_locked_ = true;
+            return makeDiffResult(old_word, word_);
+        }
+        word_.push_back(static_cast<char32_t>(ch));
+        return {};
+    }
+
     for (char32_t c : word_) {
         if (c >= U'0' && c <= U'9') {
             word_.push_back(static_cast<char32_t>(ch));
@@ -507,22 +1145,42 @@ EditResult VnEngine::processChar(char ch) {
         }
     }
 
-    if (cfg_.spell_check && !word_.empty() && !isValidVietnameseStructure(word_)) {
-        std::u32string raw32 = utf8ToUtf32(raw_);
-        if (word_ != raw32) {
-            // Auto-restore raw ASCII word (like UniKey/EVKey) when typing an English word
-            word_ = raw32;
-            word_.push_back(static_cast<char32_t>(ch));
-            raw_.push_back(ch);
+    // If word is already known non-Vietnamese before this keystroke, skip transformations
+    if (cfg_.spell_check && !word_.empty() && !canRemainVietnameseInProgress(word_)) {
+        raw_.push_back(ch);
+        if (cfg_.auto_restore && hasVietnameseChars(word_)) {
+            word_ = utf8ToUtf32(raw_);
             return makeDiffResult(old_word, word_);
         }
         word_.push_back(static_cast<char32_t>(ch));
-        raw_.push_back(ch);
         return {};
+    }
+
+    bool consecutive_same_key = !raw_.empty() &&
+        static_cast<char>(std::tolower(static_cast<unsigned char>(raw_.back()))) == low;
+
+    // Special undo for standalone 'w'/'W' ("ww" -> "w", "WW" -> "W", "Ww" -> "W", "tww" -> "tw")
+    if (cfg_.method == InputMethod::Telex && low == 'w' && consecutive_same_key && !word_.empty()) {
+        VowelInfo last_vi = decodeVowel(word_.back());
+        // Check if the trailing 'ư'/'Ư' was created by standalone 'w' (raw_.back() == 'w'/'W' and no 'u' before it)
+        bool was_standalone = (word_.size() == 1 && standalone_w_active_) ||
+                              (word_.size() >= 2 && last_vi.base == 10 &&
+                               decodeVowel(word_[word_.size() - 2]).base < 0 &&
+                               raw_.size() >= 2 &&
+                               std::tolower(static_cast<unsigned char>(raw_[raw_.size() - 2])) != 'u');
+        if (was_standalone && last_vi.base == 10) {
+            char orig_w = raw_.back();
+            word_.back() = static_cast<char32_t>(orig_w);
+            raw_.push_back(ch);
+            standalone_w_active_ = false;
+            escape_locked_ = true;
+            return makeDiffResult(old_word, word_);
+        }
     }
 
     bool transformed = false;
     bool undid = false;
+    bool non_consec_tone_conflict = false;
     std::u32string candidate = word_;
 
     if (cfg_.method == InputMethod::Telex) {
@@ -536,89 +1194,120 @@ EditResult VnEngine::processChar(char ch) {
             else tone = 0;
 
             std::u32string saved = word_;
-            if (tryApplyTone(tone)) {
+            if (tryApplyTone(tone, consecutive_same_key, non_consec_tone_conflict)) {
                 transformed = true;
             } else if (word_ != saved) {
                 undid = true;
             }
         } else if (low == 'a' || low == 'e' || low == 'o') {
             std::u32string saved = word_;
-            if (tryApplyCircumflex(static_cast<char32_t>(low))) {
+            if (tryApplyCircumflex(static_cast<char32_t>(low), consecutive_same_key)) {
                 transformed = true;
             } else if (word_ != saved) {
                 undid = true;
             }
         } else if (low == 'd') {
             std::u32string saved = word_;
-            if (tryApplyDStroke()) {
+            if (tryApplyDStroke(consecutive_same_key)) {
                 transformed = true;
             } else if (word_ != saved) {
                 undid = true;
             }
         } else if (low == 'w') {
             std::u32string saved = word_;
-            if (tryApplyHorn(0)) {
+            if (tryApplyHorn(0, consecutive_same_key, ch)) {
                 transformed = true;
             } else if (word_ != saved) {
                 undid = true;
-            } else if (tryApplyBreve()) {
+            } else if (tryApplyBreve(consecutive_same_key)) {
                 transformed = true;
             } else if (word_ != saved) {
                 undid = true;
-            } else if (tryStandaloneW()) {
-                if (is_upper) word_.back() = U'Ư';
+            } else if (tryStandaloneW(is_upper)) {
                 transformed = true;
             }
         }
     } else {
         // VNI
+        bool vni_consec = !raw_.empty() && raw_.back() == ch;
         if (ch >= '1' && ch <= '5') {
             std::u32string saved = word_;
-            if (tryApplyTone(ch - '0')) transformed = true;
+            if (tryApplyTone(ch - '0', vni_consec, non_consec_tone_conflict)) transformed = true;
             else if (word_ != saved) undid = true;
         } else if (ch == '0') {
-            if (tryApplyTone(0)) transformed = true;
+            bool dummy = false;
+            if (tryApplyTone(0, vni_consec, dummy)) transformed = true;
         } else if (ch == '6') {
             std::u32string saved = word_;
-            if (tryApplyCircumflex(0)) transformed = true;
+            if (tryApplyCircumflex(0, vni_consec)) transformed = true;
             else if (word_ != saved) undid = true;
         } else if (ch == '7') {
             std::u32string saved = word_;
-            if (tryApplyHorn(0)) transformed = true;
+            if (tryApplyHorn(0, vni_consec, ch)) transformed = true;
             else if (word_ != saved) undid = true;
         } else if (ch == '8') {
             std::u32string saved = word_;
-            if (tryApplyBreve()) transformed = true;
+            if (tryApplyBreve(vni_consec)) transformed = true;
             else if (word_ != saved) undid = true;
         } else if (ch == '9') {
             std::u32string saved = word_;
-            if (tryApplyDStroke()) transformed = true;
+            if (tryApplyDStroke(vni_consec)) transformed = true;
             else if (word_ != saved) undid = true;
         }
     }
 
     if (undid) {
-        // Undo transformation AND append the literal character
+        // Deliberate double-key escape: revert transformation, append literal key, and lock further transforms
         word_.push_back(static_cast<char32_t>(ch));
         raw_.push_back(ch);
+        escape_locked_ = true;
+        return makeDiffResult(old_word, word_);
+    }
+
+    // Non-consecutive duplicate tone key (e.g. "tests", "lists", "posts", "hosts"):
+    // restore raw English word immediately if auto_restore is active.
+    if (non_consec_tone_conflict && cfg_.spell_check && cfg_.auto_restore && hasVietnameseChars(word_)) {
+        raw_.push_back(ch);
+        word_ = utf8ToUtf32(raw_);
+        escape_locked_ = true;
         return makeDiffResult(old_word, word_);
     }
 
     if (transformed) {
-        if (cfg_.spell_check && !isValidVietnameseStructure(word_)) {
-            // Revert transformation if result is not valid Vietnamese
+        if (cfg_.spell_check && !canRemainVietnameseInProgress(word_)) {
+            // Transformation produced an impossible Vietnamese structure (e.g. "hour", "hypr"):
+            // revert transformation and fall through to normal character append + auto-restore check.
             word_ = candidate;
-            word_.push_back(static_cast<char32_t>(ch));
+            transformed = false;
+        } else {
             raw_.push_back(ch);
-            return {};
+            return makeDiffResult(old_word, word_);
         }
-        raw_.push_back(ch);
+    }
+
+    // Normal character append: normalize "ưo"/"uơ" + coda/glide -> "ươ" and dynamically reposition tone!
+    word_.push_back(static_cast<char32_t>(ch));
+    raw_.push_back(ch);
+
+    if (!cfg_.spell_check || canRemainVietnameseInProgress(word_)) {
+        normalizeUoCluster();
+        repositionExistingTone();
+        if (word_ != old_word) {
+            std::u32string trivial_append = old_word;
+            trivial_append.push_back(static_cast<char32_t>(ch));
+            if (word_ != trivial_append) {
+                return makeDiffResult(old_word, word_);
+            }
+        }
+        return {};
+    }
+
+    // Appending `ch` made `word_` impossible as Vietnamese (e.g. "book", "arch", "bash", "web", "win", "with")!
+    if (cfg_.spell_check && cfg_.auto_restore && hasVietnameseChars(word_)) {
+        word_ = utf8ToUtf32(raw_);
         return makeDiffResult(old_word, word_);
     }
 
-    // Normal character: append to buffer, pass key through
-    word_.push_back(static_cast<char32_t>(ch));
-    raw_.push_back(ch);
     return {};
 }
 
