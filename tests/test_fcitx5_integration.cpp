@@ -473,6 +473,31 @@ int main() {
         act_macro->activate(&doc_ic); // turn back off
     }
 
-    std::cout << "All 13 live Fcitx5 runtime integration scenarios passed!\n";
+    // 14. Round 34-35: JetBrains JBR IDE Auto-FakeBackspace Quirk & OutputMode::SurroundingText Bounds Fallback
+    {
+        fcitx::RawConfig cfg;
+        cfg.setValueByPath("OutputMode", "Auto");
+        cfg.setValueByPath("InputMethod", "Telex");
+        engine.setConfig(cfg);
+
+        MockAppInputContext clion_ic(ic_mgr, "jetbrains-clion", MockAppKind::WaylandNativeEditor);
+        clion_ic.typeAscii(engine, entry, "// Chus thichs tieengs Vieetj trong CLion");
+        VNWIN_REQUIRE(clion_ic.textUtf8() == "// Chú thích tiếng Việt trong CLion");
+        VNWIN_REQUIRE(clion_ic.deleteSurroundingCalls() == 0);
+        VNWIN_REQUIRE(clion_ic.fakeBackspacePresses() > 0);
+
+        // Even if user forces OutputMode=SurroundingText, Chrome Omnibox (Url flag) safely falls back to FakeBackspace!
+        cfg.setValueByPath("OutputMode", "SurroundingText");
+        engine.setConfig(cfg);
+        MockAppInputContext omni_ic(ic_mgr, "chromium", MockAppKind::ChromeOmnibox);
+        omni_ic.typeAscii(engine, entry, "tieengs Vieetj");
+        VNWIN_REQUIRE(omni_ic.textUtf8() == "tiếng Việt");
+        VNWIN_REQUIRE(omni_ic.deleteSurroundingCalls() == 0);
+
+        cfg.setValueByPath("OutputMode", "Auto");
+        engine.setConfig(cfg);
+    }
+
+    std::cout << "All 14 live Fcitx5 runtime integration scenarios passed!\n";
     return 0;
 }
