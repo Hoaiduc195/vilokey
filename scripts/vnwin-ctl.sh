@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vnwin-ctl: Quick CLI controller, Telex/VNI switcher, simulator & Waybar helper for fcitx5-vnwin
+# vnwin-ctl: Quick CLI controller, Telex/VNI switcher, UniKey macro manager, backup & Waybar helper
 set -euo pipefail
 
 usage() {
@@ -7,19 +7,58 @@ usage() {
 Usage: vnwin-ctl <command> [args]
 
 Commands:
-  status                  Print current input state ("VN", "EN", or "OFF")
-  waybar                  Output JSON status for Waybar / Polybar custom module
-  toggle                  Toggle between Vietnamese (vnwin) and English (keyboard-us)
-  vn                      Switch to Vietnamese (vnwin)
-  en                      Switch to English (keyboard-us)
+  status                         Print current input state ("VN", "EN", or "OFF")
+  waybar                         Output JSON status for Waybar / Polybar custom module
+  toggle                         Toggle between Vietnamese (vnwin) and English (keyboard-us)
+  vn                             Switch to Vietnamese (vnwin)
+  en                             Switch to English (keyboard-us)
   method [telex|vni|toggle|status]
-                          View or switch typing method between Telex and VNI
-  sim [options] <keys>    Simulate typing through VnEngine (e.g. vnwin-ctl sim "Chaof Arch!")
-  restart                 Restart fcitx5 daemon cleanly
+                                 View or switch typing method between Telex and VNI
+  macro list                     List user macros in ~/.config/fcitx5/vnwin-macros.txt
+  macro add <key> <expansion>    Add or update a Smart-Case macro and enable macros
+  macro remove <key>             Remove a macro trigger
+  macro import <ukmacro.txt>     Import a Windows UniKey / EVKey macro file
+  macro enable | disable         Enable or disable macro expansion in vnwin.conf
+  backup <archive.tar.gz>        Backup Fcitx5 + VNWin configuration & macros
+  restore <archive.tar.gz>       Restore Fcitx5 + VNWin configuration & macros
+  sim [options] <keys>           Simulate typing through VnEngine (e.g. vnwin-ctl sim "Chaof Arch!")
+  restart                        Restart fcitx5 daemon cleanly
 EOF
 }
 
-CONF_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/fcitx5/conf/vnwin.conf"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+FCITX_DIR="${CONFIG_HOME}/fcitx5"
+CONF_FILE="${FCITX_DIR}/conf/vnwin.conf"
+MACRO_FILE="${FCITX_DIR}/vnwin-macros.txt"
+
+reload_fcitx_if_running() {
+    if command -v fcitx5-remote >/dev/null 2>&1 && pgrep -x fcitx5 >/dev/null 2>&1; then
+        fcitx5-remote -r >/dev/null 2>&1 || true
+    fi
+}
+
+set_conf_kv() {
+    local key="$1"
+    local val="$2"
+    mkdir -p "$(dirname "${CONF_FILE}")"
+    if [[ -f "${CONF_FILE}" ]]; then
+        if grep -q "^${key}=" "${CONF_FILE}"; then
+            sed -i "s|^${key}=.*|${key}=${val}|" "${CONF_FILE}"
+        else
+            printf "%s=%s\n" "${key}" "${val}" >> "${CONF_FILE}"
+        fi
+    else
+        cat > "${CONF_FILE}" <<EOF
+InputMethod=Telex
+ModernTone=True
+FreeToneMarking=True
+SpellCheck=True
+AutoRestore=True
+${key}=${val}
+EOF
+    fi
+    reload_fcitx_if_running
+}
 
 get_current_im() {
     if ! command -v fcitx5-remote >/dev/null 2>&1; then
@@ -43,30 +82,6 @@ get_current_method() {
     else
         echo "Telex"
     fi
-}
-
-set_method() {
-    local target="$1"
-    mkdir -p "$(dirname "${CONF_FILE}")"
-    if [[ -f "${CONF_FILE}" ]]; then
-        if grep -q '^InputMethod=' "${CONF_FILE}"; then
-            sed -i "s/^InputMethod=.*/InputMethod=${target}/" "${CONF_FILE}"
-        else
-            printf "InputMethod=%s\n" "${target}" >> "${CONF_FILE}"
-        fi
-    else
-        cat > "${CONF_FILE}" <<EOF
-InputMethod=${target}
-ModernTone=True
-FreeToneMarking=True
-SpellCheck=True
-AutoRestore=True
-EOF
-    fi
-    if command -v fcitx5-remote >/dev/null 2>&1 && pgrep -x fcitx5 >/dev/null 2>&1; then
-        fcitx5-remote -r >/dev/null 2>&1 || true
-    fi
-    echo "${target}"
 }
 
 cmd="${1:-status}"
@@ -111,16 +126,20 @@ case "${cmd}" in
                 get_current_method
                 ;;
             telex)
-                set_method "Telex"
+                set_conf_kv "InputMethod" "Telex"
+                echo "Telex"
                 ;;
             vni)
-                set_method "VNI"
+                set_conf_kv "InputMethod" "VNI"
+                echo "VNI"
                 ;;
             toggle)
                 if [[ "$(get_current_method)" == "VNI" ]]; then
-                    set_method "Telex"
+                    set_conf_kv "InputMethod" "Telex"
+                    echo "Telex"
                 else
-                    set_method "VNI"
+                    set_conf_kv "InputMethod" "VNI"
+                    echo "VNI"
                 fi
                 ;;
             *)
@@ -128,6 +147,93 @@ case "${cmd}" in
                 exit 1
                 ;;
         esac
+        ;;
+    macro)
+        sub="${2:-list}"
+        mkdir -p "${FCITX_DIR}"
+        case "${sub,,}" in
+            list)
+                if [[ -f "${MACRO_FILE}" ]]; then
+                    grep -vE '^\s*([;#]|$)' "${MACRO_FILE}" || true
+                fi
+                ;;
+            add)
+                trig="${3:-}"
+                shift 3 || true
+                exp="$*"
+                if [[ -z "${trig}" || -z "${exp}" ]]; then
+                    echo "Usage: vnwin-ctl macro add <trigger> <expansion...>" >&2
+                    exit 1
+                fi
+                touch "${MACRO_FILE}"
+                # Remove existing trigger line if present
+                tmp_f="${MACRO_FILE}.tmp.$$"
+                grep -vE "^[[:space:]]*${trig}[[:space:]]*[:=]" "${MACRO_FILE}" > "${tmp_f}" || true
+                printf "%s:%s\n" "${trig}" "${exp}" >> "${tmp_f}"
+                mv "${tmp_f}" "${MACRO_FILE}"
+                set_conf_kv "EnableMacro" "True"
+                echo "Added macro: ${trig} -> ${exp}"
+                ;;
+            remove|rm|del)
+                trig="${3:-}"
+                if [[ -z "${trig}" ]]; then
+                    echo "Usage: vnwin-ctl macro remove <trigger>" >&2
+                    exit 1
+                fi
+                if [[ -f "${MACRO_FILE}" ]]; then
+                    tmp_f="${MACRO_FILE}.tmp.$$"
+                    grep -vE "^[[:space:]]*${trig}[[:space:]]*[:=]" "${MACRO_FILE}" > "${tmp_f}" || true
+                    mv "${tmp_f}" "${MACRO_FILE}"
+                    reload_fcitx_if_running
+                fi
+                echo "Removed macro: ${trig}"
+                ;;
+            import)
+                src_f="${3:-}"
+                if [[ -z "${src_f}" || ! -f "${src_f}" ]]; then
+                    echo "Usage: vnwin-ctl macro import <ukmacro.txt>" >&2
+                    exit 1
+                fi
+                touch "${MACRO_FILE}"
+                # Strip UTF-8 BOM and CRLF, append non-comment macro definitions
+                sed '1s/^\xEF\xBB\xBF//; s/\r$//' "${src_f}" | grep -vE '^\s*([;#]|$)' >> "${MACRO_FILE}" || true
+                set_conf_kv "EnableMacro" "True"
+                echo "Imported macros from ${src_f} into ${MACRO_FILE}"
+                ;;
+            enable|on)
+                set_conf_kv "EnableMacro" "True"
+                echo "Macros enabled"
+                ;;
+            disable|off)
+                set_conf_kv "EnableMacro" "False"
+                echo "Macros disabled"
+                ;;
+            *)
+                echo "Unknown macro subcommand: ${sub}" >&2
+                exit 1
+                ;;
+        esac
+        ;;
+    backup)
+        out_tar="${2:-}"
+        if [[ -z "${out_tar}" ]]; then
+            echo "Usage: vnwin-ctl backup <archive.tar.gz>" >&2
+            exit 1
+        fi
+        mkdir -p "${FCITX_DIR}"
+        tar -C "${CONFIG_HOME}" -czf "${out_tar}" fcitx5
+        echo "Backed up ${FCITX_DIR} to ${out_tar}"
+        ;;
+    restore)
+        in_tar="${2:-}"
+        if [[ -z "${in_tar}" || ! -f "${in_tar}" ]]; then
+            echo "Usage: vnwin-ctl restore <archive.tar.gz>" >&2
+            exit 1
+        fi
+        mkdir -p "${CONFIG_HOME}"
+        tar -C "${CONFIG_HOME}" -xzf "${in_tar}"
+        reload_fcitx_if_running
+        echo "Restored configuration from ${in_tar}"
         ;;
     sim)
         shift

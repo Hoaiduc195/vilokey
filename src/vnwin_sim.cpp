@@ -24,8 +24,20 @@ int main(int argc, char* argv[]) {
             cfg.quick_telex = true;
             cfg.quick_start_consonant = true;
             cfg.quick_end_consonant = true;
+        } else if (arg == "--allow-zfwj") {
+            cfg.allow_foreign_consonants = true;
+        } else if (arg == "--macro" && i + 1 < argc) {
+            cfg.enable_macro = true;
+            auto me = vnwin::parseMacroDefinition(argv[++i]);
+            if (!me.trigger.empty()) cfg.macros.push_back(std::move(me));
+        } else if (arg == "--macro-file" && i + 1 < argc) {
+            cfg.enable_macro = true;
+            for (auto& me : vnwin::loadMacroFile(argv[++i])) {
+                cfg.macros.push_back(std::move(me));
+            }
         } else if (arg == "-h" || arg == "--help") {
-            std::cout << "Usage: vnwin-sim [--telex|--vni] [--classic] [--no-spellcheck] [--quick] <keys...>\n";
+            std::cout << "Usage: vnwin-sim [--telex|--vni] [--classic] [--no-spellcheck] [--quick] "
+                         "[--allow-zfwj] [--macro k=v] [--macro-file path] <keys...>\n";
             return 0;
         } else {
             if (!first_text) input.push_back(' ');
