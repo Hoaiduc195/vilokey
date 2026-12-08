@@ -39,6 +39,11 @@ if(BUILD_TESTS)
     target_compile_options(test_rounds_audit PRIVATE -Wall -Wextra)
     add_test(NAME test_rounds_audit COMMAND test_rounds_audit)
 
+    add_executable(test_invariants tests/test_invariants.cpp)
+    target_link_libraries(test_invariants PRIVATE vn_engine)
+    target_compile_options(test_invariants PRIVATE -Wall -Wextra)
+    add_test(NAME test_invariants COMMAND test_invariants)
+
     add_executable(test_benchmark tests/test_benchmark.cpp)
     target_link_libraries(test_benchmark PRIVATE vn_engine)
     target_compile_options(test_benchmark PRIVATE -Wall -Wextra)
