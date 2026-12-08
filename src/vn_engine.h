@@ -32,6 +32,8 @@ struct EngineConfig {
     bool code_smart_context = true;     // bypass inline `code` backticks & auto-restore func( / arr[ calls
     bool enable_macro = false;      // UniKey/EVKey text expansion macros
     std::vector<MacroEntry> macros = {};
+    // User-configured English/technical words that auto-restore to raw ASCII on word boundary (case-preserving)
+    std::vector<std::string> english_words = {};
 };
 
 MacroEntry parseMacroDefinition(const std::string& spec);
@@ -145,6 +147,7 @@ private:
     void repositionExistingTone();
     void syncRawAfterBackspace(char32_t deleted_cp);
     bool tryExpandMacro(std::u32string& out_expanded) const;
+    bool isCustomEnglishWord() const;
 
     int findToneTargetIndex(const std::u32string& w) const;
 };

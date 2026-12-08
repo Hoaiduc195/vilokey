@@ -1419,6 +1419,26 @@ bool VnEngine::tryExpandMacro(std::u32string& out_expanded) const {
     return false;
 }
 
+bool VnEngine::isCustomEnglishWord() const {
+    if (cfg_.english_words.empty() || raw_.empty()) return false;
+    auto eqIgnoreCase = [](std::string_view a, std::string_view b) {
+        if (a.size() != b.size()) return false;
+        for (size_t i = 0; i < a.size(); ++i) {
+            if (std::tolower(static_cast<unsigned char>(a[i])) !=
+                std::tolower(static_cast<unsigned char>(b[i]))) {
+                return false;
+            }
+        }
+        return true;
+    };
+    for (const auto& ew : cfg_.english_words) {
+        if (!ew.empty() && eqIgnoreCase(raw_, ew)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 EditResult VnEngine::flushWordBreak() {
     std::u32string macro_exp;
     if (tryExpandMacro(macro_exp)) {
@@ -1426,8 +1446,8 @@ EditResult VnEngine::flushWordBreak() {
         reset();
         return makeDiffResult(old_word, macro_exp);
     }
-    if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
-        hasActiveTransform() && !isCompleteVietnameseSyllable(word_)) {
+    if (cfg_.auto_restore && !word_.empty() && hasActiveTransform() &&
+        (isCustomEnglishWord() || (cfg_.spell_check && !isCompleteVietnameseSyllable(word_)))) {
         std::u32string old_word = word_;
         std::u32string raw32 = utf8ToUtf32(raw_);
         reset();
@@ -1661,8 +1681,8 @@ EditResult VnEngine::processChar(char ch) {
 
         bool after_bs = (ch == '\\' && cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore);
 
-        if (cfg_.spell_check && cfg_.auto_restore && !word_.empty() &&
-            hasActiveTransform() && !isCompleteVietnameseSyllable(word_)) {
+        if (cfg_.auto_restore && !word_.empty() && hasActiveTransform() &&
+            (isCustomEnglishWord() || (cfg_.spell_check && !isCompleteVietnameseSyllable(word_)))) {
             std::u32string old_word = word_;
             std::u32string target = utf8ToUtf32(raw_);
             target.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));

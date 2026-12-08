@@ -51,6 +51,11 @@ FCITX_CONFIGURATION(
         false};
     fcitx::Option<bool> autoRestore{
         this, "AutoRestore", _("Auto-Restore English Words (windows, arch, bash...)"), true};
+    fcitx::Option<std::vector<std::string>> englishWords{
+        this,
+        "EnglishWords",
+        _("Custom English Words (always restore to ASCII, e.g. rust, test, var)"),
+        {}};
     fcitx::Option<bool> codeSmartContext{
         this,
         "CodeSmartContext",

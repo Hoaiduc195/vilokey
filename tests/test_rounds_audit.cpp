@@ -645,6 +645,21 @@ void runRound24SmartFilenameStemRestore() {
           "đi học.về nhà, ăn cá.rồi ngủ", "r24-vn-sentences-unharmed");
 }
 
+// ============================================================================
+// ROUND 25: User-Customizable English Word Exclusion Dictionary
+// ============================================================================
+void runRound25CustomEnglishWordList() {
+    EngineConfig cfg;
+    cfg.english_words = {"rust", "test", "beer", "var"};
+    VnEngine eng(cfg);
+
+    // Custom dictionary words preserve exact casing while surrounding Vietnamese words work normally!
+    check(eng,
+          "Laapj trinhf Rust vaf rust chayj test, TEST! Uoongs Beer hay beer vowis bieens Var.",
+          "Lập trình Rust và rust chạy test, TEST! Uống Beer hay beer với biến Var.",
+          "r25-custom-english-dict");
+}
+
 } // namespace
 
 int main() {
@@ -667,6 +682,7 @@ int main() {
     runRound22DotfilesCssClassesEllipsisAndUnits();
     runRound23ScopeAndMemberArrowOperators();
     runRound24SmartFilenameStemRestore();
+    runRound25CustomEnglishWordList();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

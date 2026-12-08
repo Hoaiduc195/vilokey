@@ -130,6 +130,7 @@ EngineConfig VnWinEngine::makeEngineConfig() const {
     cfg.spell_check = *config_.spellCheck;
     cfg.allow_foreign_consonants = *config_.allowForeignConsonants;
     cfg.auto_restore = *config_.autoRestore;
+    cfg.english_words = *config_.englishWords;
     cfg.code_smart_context = *config_.codeSmartContext;
     cfg.standalone_w = *config_.standaloneW;
     cfg.bracket_shortcut = *config_.bracketShortcut;
