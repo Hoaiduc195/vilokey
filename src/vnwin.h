@@ -78,6 +78,11 @@ FCITX_CONFIGURATION(
         "Macros",
         _("Macro Definitions (key=expansion, Smart Case)"),
         {"vn=Việt Nam", "ko=không", "dc=được", "tphcm=Thành phố Hồ Chí Minh"}};
+    fcitx::Option<std::string> macroFilePath{
+        this,
+        "MacroFilePath",
+        _("UniKey/EVKey Macro File Path (supports Windows ukmacro.txt format)"),
+        "~/.config/fcitx5/vnwin-macros.txt"};
     fcitx::Option<fcitx::KeyList> restoreWordKeys{
         this,
         "RestoreWordKeys",

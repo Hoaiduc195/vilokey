@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iosfwd>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,8 @@ struct EngineConfig {
 };
 
 MacroEntry parseMacroDefinition(const std::string& spec);
+std::vector<MacroEntry> parseMacroStream(std::istream& in);
+std::vector<MacroEntry> loadMacroFile(const std::string& filepath);
 bool hasVietnameseChars(const std::u32string& w);
 
 struct EditResult {

@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <random>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -660,6 +661,32 @@ void runRound25CustomEnglishWordList() {
           "r25-custom-english-dict");
 }
 
+// ============================================================================
+// ROUND 26: Windows UniKey ukmacro.txt File Format Compatibility (BOM + CRLF)
+// ============================================================================
+void runRound26UnikeyMacroFileCompatibility() {
+    // Simulate authentic Windows UniKey ukmacro.txt with UTF-8 BOM, CRLF (\r\n), ';DO NOT DELETE', URLs with '='
+    std::string ukmacro_content =
+        "\xEF\xBB\xBF;DO NOT DELETE THIS LINE***fv=1***\r\n"
+        "# Custom comment line\r\n"
+        "arch:https://archlinux.org/packages/?q=fcitx5\r\n"
+        "hn:Hà Nội\r\n"
+        "sg=Thành phố Hồ Chí Minh\r\n"
+        "hn:Thủ đô Hà Nội\r\n"; // Later entry overrides earlier 'hn'
+
+    std::istringstream iss(ukmacro_content);
+    EngineConfig cfg;
+    cfg.enable_macro = true;
+    cfg.macros = parseMacroStream(iss);
+    VNWIN_REQUIRE(cfg.macros.size() == 3);
+
+    VnEngine eng(cfg);
+    check(eng, "hn ", "Thủ đô Hà Nội ", "r26-ukmacro-override-crlf");
+    check(eng, "HN ", "THỦ ĐÔ HÀ NỘI ", "r26-ukmacro-allcaps");
+    check(eng, "sg ", "Thành phố Hồ Chí Minh ", "r26-ukmacro-eq");
+    check(eng, "arch ", "https://archlinux.org/packages/?q=fcitx5 ", "r26-ukmacro-colon-with-url-eq");
+}
+
 } // namespace
 
 int main() {
@@ -683,6 +710,7 @@ int main() {
     runRound23ScopeAndMemberArrowOperators();
     runRound24SmartFilenameStemRestore();
     runRound25CustomEnglishWordList();
+    runRound26UnikeyMacroFileCompatibility();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

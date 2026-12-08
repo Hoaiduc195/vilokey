@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <string_view>
 
 namespace vnwin {
@@ -142,6 +143,25 @@ EngineConfig VnWinEngine::makeEngineConfig() const {
         MacroEntry me = parseMacroDefinition(spec);
         if (!me.trigger.empty()) {
             cfg.macros.push_back(std::move(me));
+        }
+    }
+    std::string mpath = *config_.macroFilePath;
+    if (mpath.size() >= 2 && mpath[0] == '~' && mpath[1] == '/') {
+        if (const char* home = std::getenv("HOME")) {
+            mpath = std::string(home) + mpath.substr(1);
+        }
+    }
+    for (auto& file_me : loadMacroFile(mpath)) {
+        bool updated = false;
+        for (auto& existing : cfg.macros) {
+            if (existing.trigger == file_me.trigger) {
+                existing.expansion = std::move(file_me.expansion);
+                updated = true;
+                break;
+            }
+        }
+        if (!updated) {
+            cfg.macros.push_back(std::move(file_me));
         }
     }
     return cfg;

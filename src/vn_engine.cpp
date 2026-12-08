@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <fstream>
 #include <initializer_list>
+#include <istream>
 #include <string_view>
 
 namespace vnwin {
@@ -597,21 +599,67 @@ char32_t toUpperVnChar(char32_t ch) { return toUpperVn(ch); }
 bool isLowerVnChar(char32_t ch) { return isLowerVn(ch); }
 bool isUpperVnChar(char32_t ch) { return isUpperVn(ch); }
 
-MacroEntry parseMacroDefinition(const std::string& spec) {
-    size_t pos = spec.find('=');
-    if (pos == std::string::npos) {
-        pos = spec.find(':');
+MacroEntry parseMacroDefinition(const std::string& spec_raw) {
+    std::string_view spec(spec_raw);
+    // Strip UTF-8 BOM if present at start of file/line
+    if (spec.size() >= 3 &&
+        static_cast<unsigned char>(spec[0]) == 0xEF &&
+        static_cast<unsigned char>(spec[1]) == 0xBB &&
+        static_cast<unsigned char>(spec[2]) == 0xBF) {
+        spec.remove_prefix(3);
     }
-    if (pos == std::string::npos || pos == 0) {
+    // Strip trailing '\r' from Windows CRLF files (ukmacro.txt)
+    while (!spec.empty() && spec.back() == '\r') {
+        spec.remove_suffix(1);
+    }
+    // Trim leading spaces before comment check
+    size_t lead = 0;
+    while (lead < spec.size() && (spec[lead] == ' ' || spec[lead] == '\t')) ++lead;
+    if (lead >= spec.size() || spec[lead] == ';' || spec[lead] == '#') {
         return {};
     }
-    std::string trig = spec.substr(0, pos);
-    std::string exp = spec.substr(pos + 1);
-    // Trim leading/trailing spaces on trigger only
-    while (!trig.empty() && trig.front() == ' ') trig.erase(trig.begin());
-    while (!trig.empty() && trig.back() == ' ') trig.pop_back();
+
+    size_t pos_eq = spec.find('=', lead);
+    size_t pos_col = spec.find(':', lead);
+    size_t pos = std::min(pos_eq, pos_col);
+    if (pos == std::string_view::npos || pos <= lead) {
+        return {};
+    }
+
+    std::string trig(spec.substr(lead, pos - lead));
+    while (!trig.empty() && (trig.back() == ' ' || trig.back() == '\t')) trig.pop_back();
+    std::string exp(spec.substr(pos + 1));
     if (trig.empty() || exp.empty()) return {};
-    return {trig, exp};
+    return {std::move(trig), std::move(exp)};
+}
+
+std::vector<MacroEntry> parseMacroStream(std::istream& in) {
+    std::vector<MacroEntry> result;
+    std::string line;
+    while (std::getline(in, line)) {
+        MacroEntry me = parseMacroDefinition(line);
+        if (me.trigger.empty()) continue;
+        // Overwrite existing entry if trigger already defined
+        bool updated = false;
+        for (auto& existing : result) {
+            if (existing.trigger == me.trigger) {
+                existing.expansion = std::move(me.expansion);
+                updated = true;
+                break;
+            }
+        }
+        if (!updated) {
+            result.push_back(std::move(me));
+        }
+    }
+    return result;
+}
+
+std::vector<MacroEntry> loadMacroFile(const std::string& filepath) {
+    if (filepath.empty()) return {};
+    std::ifstream ifs(filepath);
+    if (!ifs.is_open()) return {};
+    return parseMacroStream(ifs);
 }
 
 bool hasVietnameseChars(const std::u32string& w) {
