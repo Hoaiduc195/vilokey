@@ -1,0 +1,20 @@
+pkgbase = fcitx5-vnwin
+	pkgdesc = Windows-like (UniKey/EVKey no-preedit) Vietnamese Input Method for Fcitx5
+	pkgver = 0.3.0
+	pkgrel = 1
+	url = https://github.com/Hoaiduc195/fcitx5-vnwin
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	makedepends = cmake
+	makedepends = extra-cmake-modules
+	makedepends = gcc
+	depends = fcitx5
+	depends = hicolor-icon-theme
+	optdepends = fcitx5-configtool: GUI configuration tool for VNWin settings
+	optdepends = fcitx5-gtk: GTK3/GTK4 input method module support
+	optdepends = fcitx5-qt: Qt5/Qt6 input method module support
+	provides = fcitx5-vnwin
+	conflicts = fcitx5-vnwin-git
+
+pkgname = fcitx5-vnwin

@@ -1,11 +1,13 @@
 # Maintainer: fcitx5-vnwin contributors
 pkgname=fcitx5-vnwin
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="Windows-like (UniKey/EVKey no-preedit) Vietnamese Input Method for Fcitx5"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Hoaiduc195/fcitx5-vnwin"
 license=('MIT')
+provides=('fcitx5-vnwin')
+conflicts=('fcitx5-vnwin-git')
 depends=('fcitx5' 'hicolor-icon-theme')
 optdepends=(
     'fcitx5-configtool: GUI configuration tool for VNWin settings'
