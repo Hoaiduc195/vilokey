@@ -64,6 +64,12 @@ bool isDefaultGameOrWineProcess(std::string_view prog) {
     return false;
 }
 
+// Apps whose toolkit advertises SurroundingText but handles deleteSurroundingText unreliably
+// (e.g. JetBrains Java Swing/JBR IDEs: CLion, IntelliJ, PyCharm, WebStorm, GoLand, Android Studio).
+bool hasBrokenSurroundingDeleteQuirk(std::string_view prog_lower) {
+    return prog_lower.find("jetbrains") != std::string_view::npos;
+}
+
 bool isPureModifierKey(fcitx::KeySym sym) {
     switch (sym) {
         case FcitxKey_Shift_L:
@@ -373,6 +379,9 @@ bool VnWinEngine::canSafelyUseSurroundingText(fcitx::InputContext* ic,
     std::string_view frontend = ic->frontendName();
     if (frontend == "xim") return false;
 
+    std::string prog_low = toLowerAscii(ic->program());
+    if (hasBrokenSurroundingDeleteQuirk(prog_low)) return false;
+
     const auto& st = ic->surroundingText();
     if (!st.isValid()) return false;
     // Do not use deleteSurroundingText if there is an active text selection
@@ -438,8 +447,14 @@ void VnWinEngine::applyEdit(fcitx::InputContext* ic,
 
     bool use_surrounding = false;
     if (*config_.outputMode == OutputMode::SurroundingText) {
-        use_surrounding = ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
-                          ic->surroundingText().isValid();
+        const auto& st = ic->surroundingText();
+        auto flags = ic->capabilityFlags();
+        use_surrounding = flags.test(fcitx::CapabilityFlag::SurroundingText) &&
+                          !flags.test(fcitx::CapabilityFlag::Url) &&
+                          ic->frontendName() != "xim" &&
+                          st.isValid() &&
+                          st.cursor() == st.anchor() &&
+                          st.cursor() >= res.delete_count;
     } else if (*config_.outputMode == OutputMode::Auto) {
         use_surrounding = canSafelyUseSurroundingText(ic, res);
     }
@@ -454,9 +469,11 @@ void VnWinEngine::applyEdit(fcitx::InputContext* ic,
             return;
         }
 
+        constexpr size_t kMaxSyntheticBackspaces = 64;
+        const size_t safe_del = std::min(res.delete_count, kMaxSyntheticBackspaces);
         const fcitx::Key bsKey(FcitxKey_BackSpace, fcitx::KeyStates{}, kLinuxXkbBackspaceKeycode);
         state->setIgnoreSynthetic(true);
-        for (size_t i = 0; i < res.delete_count; ++i) {
+        for (size_t i = 0; i < safe_del; ++i) {
             ic->forwardKey(bsKey, false);
             ic->forwardKey(bsKey, true);
         }
@@ -596,6 +613,7 @@ void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
     } else if (ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
                !ic->capabilityFlags().test(fcitx::CapabilityFlag::Url) &&
                ic->frontendName() != "xim" &&
+               !hasBrokenSurroundingDeleteQuirk(toLowerAscii(ic->program())) &&
                ic->surroundingText().isValid()) {
         const auto& st = ic->surroundingText();
         std::u32string u32 = utf8ToUtf32(st.text());
