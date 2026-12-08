@@ -128,6 +128,7 @@ EngineConfig VnWinEngine::makeEngineConfig() const {
     cfg.modern_tone = *config_.modernTone;
     cfg.free_tone_marking = *config_.freeToneMarking;
     cfg.spell_check = *config_.spellCheck;
+    cfg.allow_foreign_consonants = *config_.allowForeignConsonants;
     cfg.auto_restore = *config_.autoRestore;
     cfg.code_smart_context = *config_.codeSmartContext;
     cfg.standalone_w = *config_.standaloneW;

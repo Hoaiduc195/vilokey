@@ -28,6 +28,7 @@ struct EngineConfig {
     bool quick_telex = false;       // Telex: cc->ch, gg->gi, kk->kh, nn->ng, pp->ph, qq->qu, tt->th, uu->ư
     bool quick_start_consonant = false; // f->ph, j->gi, w->qu at word start
     bool quick_end_consonant = false;   // g->ng, h->nh, k->c at word end
+    bool allow_foreign_consonants = false; // allow z, f, j, w as valid Vietnamese onsets ("zậy", "vui zẻ", "fải")
     bool code_smart_context = true;     // bypass inline `code` backticks & auto-restore func( / arr[ calls
     bool enable_macro = false;      // UniKey/EVKey text expansion macros
     std::vector<MacroEntry> macros = {};

@@ -126,6 +126,14 @@ bool isFrontVowelBase(int base) {
     return base == 3 || base == 4 || base == 5 || base == 11;
 }
 
+bool isTelexToneKey(char low) {
+    return low == 's' || low == 'f' || low == 'r' || low == 'x' || low == 'j' || low == 'z';
+}
+
+bool isVniToneKey(char ch) {
+    return ch >= '0' && ch <= '5';
+}
+
 bool isStopCoda(const std::u32string& coda) {
     return coda == U"c" || coda == U"ch" || coda == U"k" || coda == U"p" || coda == U"t";
 }
@@ -140,8 +148,11 @@ bool isDecimalDigitsPlusD(const std::u32string& w, char32_t expected_last_lower)
     return true;
 }
 
-bool isValidOnset(const std::u32string& onset) {
+bool isValidOnset(const std::u32string& onset, bool allow_foreign = false) {
     if (onset.empty()) return true;
+    if (allow_foreign && (onset == U"z" || onset == U"f" || onset == U"j" || onset == U"w")) {
+        return true;
+    }
     static constexpr std::array<std::u32string_view, 27> kValidOnsets = {
         U"b", U"c", U"ch", U"d", U"đ", U"g", U"gh", U"gi", U"h", U"k",
         U"kh", U"l", U"m", U"n", U"ng", U"ngh", U"nh", U"p", U"ph", U"qu",
@@ -150,7 +161,10 @@ bool isValidOnset(const std::u32string& onset) {
     return std::find(kValidOnsets.begin(), kValidOnsets.end(), onset) != kValidOnsets.end();
 }
 
-bool isOnsetPrefix(const std::u32string& s) {
+bool isOnsetPrefix(const std::u32string& s, bool allow_foreign = false) {
+    if (allow_foreign && (s == U"z" || s == U"f" || s == U"j" || s == U"w")) {
+        return true;
+    }
     // Valid consonant-only prefixes while typing an onset before any vowel
     static constexpr std::array<std::u32string_view, 28> kPrefixes = {
         U"b", U"c", U"ch", U"d", U"đ", U"g", U"gh", U"gi", U"h", U"k",
@@ -381,7 +395,7 @@ struct ParsedSyllable {
     bool glide_has_stray_tone = false;
 };
 
-ParsedSyllable parseSyllable(const std::u32string& w) {
+ParsedSyllable parseSyllable(const std::u32string& w, bool allow_foreign = false) {
     ParsedSyllable ps;
     if (w.empty()) return ps;
 
@@ -389,10 +403,13 @@ ParsedSyllable parseSyllable(const std::u32string& w) {
     lw.reserve(w.size());
     for (char32_t c : w) lw.push_back(toLowerVn(c));
 
-    // Reject digits or non-letters
-    for (char32_t c : lw) {
+    // Reject digits or non-letters (f/j/w/z only allowed at index 0 when allow_foreign is enabled)
+    for (size_t idx = 0; idx < lw.size(); ++idx) {
+        char32_t c = lw[idx];
         if (c >= U'a' && c <= U'z') {
-            if (c == U'f' || c == U'j' || c == U'w' || c == U'z') return ps;
+            if (c == U'f' || c == U'j' || c == U'w' || c == U'z') {
+                if (!(allow_foreign && idx == 0)) return ps;
+            }
             continue;
         }
         if (c == U'đ' || decodeVowel(c).base >= 0) continue;
@@ -415,7 +432,7 @@ ParsedSyllable parseSyllable(const std::u32string& w) {
             ps.is_d_abbreviation = true;
             return ps;
         }
-        if (isOnsetPrefix(lw)) {
+        if (isOnsetPrefix(lw, allow_foreign)) {
             ps.structurally_parsed = true;
             ps.is_onset_only = true;
             return ps;
@@ -456,7 +473,7 @@ ParsedSyllable parseSyllable(const std::u32string& w) {
         }
     }
 
-    if (!isValidOnset(ps.onset)) return ps;
+    if (!isValidOnset(ps.onset, allow_foreign)) return ps;
     if (!isValidCoda(ps.coda)) return ps;
 
     int nuc_len = last_v - nuc_start + 1;
@@ -729,7 +746,7 @@ EditResult VnEngine::makeDiffResult(const std::u32string& old_word, const std::u
 
 bool VnEngine::isCompleteVietnameseSyllable(const std::u32string& w) const {
     if (isDecimalDigitsPlusD(w, U'đ')) return true;
-    ParsedSyllable ps = parseSyllable(w);
+    ParsedSyllable ps = parseSyllable(w, cfg_.allow_foreign_consonants);
     if (!ps.structurally_parsed) return false;
     if (ps.is_d_abbreviation) return true;
     if (ps.is_onset_only || ps.is_bare_qu) return false;
@@ -757,7 +774,7 @@ bool VnEngine::isCompleteVietnameseSyllable(const std::u32string& w) const {
 
 bool VnEngine::canRemainVietnameseInProgress(const std::u32string& w) const {
     if (isDecimalDigitsPlusD(w, U'đ')) return true;
-    ParsedSyllable ps = parseSyllable(w);
+    ParsedSyllable ps = parseSyllable(w, cfg_.allow_foreign_consonants);
     if (!ps.structurally_parsed) return false;
     if (ps.is_d_abbreviation || ps.is_onset_only || ps.is_bare_qu) return true;
 
@@ -911,6 +928,27 @@ bool VnEngine::tryApplyTone(int tone, bool consecutive_same_key, bool& out_non_c
             }
         }
         return true;
+    }
+
+    if (current_tone != 0 && current_tone != tone) {
+        bool prev_was_tone = false;
+        if (!raw_.empty()) {
+            char prev = raw_.back();
+            prev_was_tone = (cfg_.method == InputMethod::Telex)
+                                ? isTelexToneKey(static_cast<char>(std::tolower(static_cast<unsigned char>(prev))))
+                                : isVniToneKey(prev);
+        }
+        bool has_explicit_vn_letter = false;
+        for (char32_t wc : word_) {
+            if (wc == U'đ' || wc == U'Đ' || isModifiedVowelBase(decodeVowel(wc).base)) {
+                has_explicit_vn_letter = true;
+                break;
+            }
+        }
+        if (!prev_was_tone && !has_explicit_vn_letter && cfg_.spell_check && cfg_.auto_restore) {
+            out_non_consec_conflict = true;
+            return false;
+        }
     }
 
     if (current_tone == tone) {

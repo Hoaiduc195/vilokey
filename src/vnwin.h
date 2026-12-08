@@ -44,6 +44,11 @@ FCITX_CONFIGURATION(
         this, "FreeToneMarking", _("Free Tone & Modifier Placement (toans / toasn)"), true};
     fcitx::Option<bool> spellCheck{
         this, "SpellCheck", _("Vietnamese Spell Check (Kiểm tra chính tả)"), true};
+    fcitx::Option<bool> allowForeignConsonants{
+        this,
+        "AllowForeignConsonants",
+        _("Allow z, f, j, w as Initial Consonants (zậy, vui zẻ, fải)"),
+        false};
     fcitx::Option<bool> autoRestore{
         this, "AutoRestore", _("Auto-Restore English Words (windows, arch, bash...)"), true};
     fcitx::Option<bool> codeSmartContext{

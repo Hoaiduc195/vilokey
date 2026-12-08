@@ -543,6 +543,22 @@ void runRound19VietnameseCurrencyVsHexAndHashes() {
     check(vni, "0x500d9 500d9a", "0x500d9 500d9a", "r19-vni-hex-and-hashes");
 }
 
+// ============================================================================
+// ROUND 20: Optional Foreign Initial Consonants (z, f, j, w: "zậy", "vui zẻ")
+// ============================================================================
+void runRound20AllowForeignConsonantsOption() {
+    EngineConfig cfg;
+    cfg.allow_foreign_consonants = true;
+    VnEngine slang(cfg);
+
+    check(slang, "zaayj har, vui zer, xinh zuwx, banhs zeor, fair, jif!",
+          "zậy hả, vui zẻ, xinh zữ, bánh zẻo, fải, jì!", "r20-slang-zfwj");
+
+    // Non-Vietnamese rhymes/codas & non-adjacent tone conflicts STILL auto-restore!
+    check(slang, "zeros zebra zone json file fork golf quiz cursor euros heros",
+          "zeros zebra zone json file fork golf quiz cursor euros heros", "r20-eng-still-restores");
+}
+
 } // namespace
 
 int main() {
@@ -560,6 +576,7 @@ int main() {
     runRound17VietnameseProvincesAndEthnicNames();
     runRound18SplitCircumflexAndQuGiPermutations();
     runRound19VietnameseCurrencyVsHexAndHashes();
+    runRound20AllowForeignConsonantsOption();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";
