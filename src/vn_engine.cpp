@@ -679,6 +679,11 @@ void VnEngine::reset() {
     in_shell_var_ = false;
     force_ascii_after_backslash_ = false;
     consecutive_dots_ = 0;
+    consecutive_colons_ = 0;
+    force_ascii_after_scope_ = false;
+    next_arrow_ascii_candidate_ = false;
+    pending_arrow_word_.clear();
+    pending_arrow_raw_.clear();
 }
 
 std::string VnEngine::currentWordUtf8() const {
@@ -1539,6 +1544,34 @@ EditResult VnEngine::processChar(char ch) {
 
         bool was_empty_word = word_.empty();
         int next_dots = (ch == '.') ? (was_empty_word ? (consecutive_dots_ + 1) : 1) : 0;
+        int next_colons = (ch == ':') ? (was_empty_word ? (consecutive_colons_ + 1) : 1) : 0;
+        bool is_scope_op = (ch == ':' && next_colons >= 2 &&
+                            cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore);
+        bool is_member_arrow = (ch == '>' && consecutive_hyphens_ == 1 && was_empty_word &&
+                                cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore);
+        // If '->' immediately followed a transformed identifier ("this->has", "car->move", "row->next"),
+        // restore the identifier before '->' back to raw ASCII as well!
+        if (is_member_arrow && !pending_arrow_word_.empty()) {
+            std::u32string old_screen = pending_arrow_word_;
+            old_screen.push_back(U'-');
+            std::u32string restored = utf8ToUtf32(pending_arrow_raw_);
+            restored.push_back(U'-');
+            restored.push_back(U'>');
+            pending_arrow_word_.clear();
+            pending_arrow_raw_.clear();
+            clearWordStateOnly();
+            next_arrow_ascii_candidate_ = true;
+            consecutive_hyphens_ = 0;
+            return makeDiffResult(old_screen, restored);
+        }
+
+        std::u32string next_pending_arrow_w;
+        std::string next_pending_arrow_r;
+        if (ch == '-' && !was_empty_word && hasActiveTransform() &&
+            cfg_.code_smart_context && cfg_.spell_check && cfg_.auto_restore) {
+            next_pending_arrow_w = word_;
+            next_pending_arrow_r = raw_;
+        }
         // Single leading dot (".conf", ".var", ".row", ".bashrc") is a Linux dotfile or CSS class selector,
         // whereas 2+ dots ("...đi thôi") is an ellipsis in Vietnamese prose!
         bool single_leading_dot = (ch == '.' && was_empty_word && next_dots == 1 &&
@@ -1589,8 +1622,13 @@ EditResult VnEngine::processChar(char ch) {
             in_cli_long_flag_ = keep_cli_flag;
             in_shell_var_ = keep_shell_var;
             force_ascii_after_backslash_ = after_bs;
+            force_ascii_after_scope_ = is_scope_op;
+            next_arrow_ascii_candidate_ = is_member_arrow;
             consecutive_hyphens_ = next_hyphens;
             consecutive_dots_ = next_dots;
+            consecutive_colons_ = next_colons;
+            pending_arrow_word_.clear();
+            pending_arrow_raw_.clear();
             return makeDiffResult(old_word, target);
         }
         clearWordStateOnly();
@@ -1602,12 +1640,20 @@ EditResult VnEngine::processChar(char ch) {
         in_cli_long_flag_ = keep_cli_flag;
         in_shell_var_ = keep_shell_var;
         force_ascii_after_backslash_ = after_bs;
+        force_ascii_after_scope_ = is_scope_op;
+        next_arrow_ascii_candidate_ = is_member_arrow;
         consecutive_hyphens_ = next_hyphens;
         consecutive_dots_ = next_dots;
+        consecutive_colons_ = next_colons;
+        pending_arrow_word_ = std::move(next_pending_arrow_w);
+        pending_arrow_raw_ = std::move(next_pending_arrow_r);
         return {};
     }
 
+    pending_arrow_word_.clear();
+    pending_arrow_raw_.clear();
     consecutive_dots_ = 0;
+    consecutive_colons_ = 0;
     consecutive_hyphens_ = 0;
     std::u32string old_word = word_;
     char low = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
@@ -1615,16 +1661,18 @@ EditResult VnEngine::processChar(char ch) {
     bool is_digit = (ch >= '0' && ch <= '9');
 
     // File extension / property / domain after '<2+ ASCII letters>.' starting with lowercase,
-    // email domain after '@', filesystem path / URL segment, '--long-flag', '$SHELL_VAR', or '\escape':
+    // email domain after '@', filesystem path / URL segment, '--long-flag', '$SHELL_VAR', '\escape', '::scope', or '->member':
     if (word_.empty()) {
         if (in_path_or_url_ || in_cli_long_flag_ || in_shell_var_ ||
-            force_ascii_after_backslash_ || force_ascii_after_at_ ||
-            (next_dot_ascii_candidate_ && (ch >= 'a' && ch <= 'z'))) {
+            force_ascii_after_backslash_ || force_ascii_after_scope_ || force_ascii_after_at_ ||
+            ((next_dot_ascii_candidate_ || next_arrow_ascii_candidate_) && (ch >= 'a' && ch <= 'z'))) {
             escape_locked_ = true;
         }
         next_dot_ascii_candidate_ = false;
+        next_arrow_ascii_candidate_ = false;
         force_ascii_after_at_ = false;
         force_ascii_after_backslash_ = false;
+        force_ascii_after_scope_ = false;
     }
 
     // Once user explicitly escaped a Telex/VNI sequence in this word, pass remaining chars literally

@@ -112,6 +112,11 @@ private:
     bool in_shell_var_ = false;
     bool force_ascii_after_backslash_ = false;
     int consecutive_dots_ = 0;
+    int consecutive_colons_ = 0;
+    bool force_ascii_after_scope_ = false;
+    bool next_arrow_ascii_candidate_ = false;
+    std::u32string pending_arrow_word_;
+    std::string pending_arrow_raw_;
 
     void clearWordStateOnly();
 

@@ -608,6 +608,25 @@ void runRound22DotfilesCssClassesEllipsisAndUnits() {
           "2.5f 1.5s 2.5rem 100vh 60fps 144hz 0b1010 0o755 1e-5", "r22-units-vni");
 }
 
+// ============================================================================
+// ROUND 23: C++/Rust Scope '::' & Pointer Arrow '->' vs Vietnamese Arrows
+// ============================================================================
+void runRound23ScopeAndMemberArrowOperators() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+
+    // 1. C++ / Rust scope resolution '::'
+    check(telex, "std::max std::cos std::pow crate::var::has Self::car",
+          "std::max std::cos std::pow crate::var::has Self::car", "r23-scope-resolution");
+
+    // 2. C / C++ pointer member access '->' without space (restoring both LHS "this" and RHS "has"!)
+    check(telex, "ptr->var this->has car->move row->next item->car",
+          "ptr->var this->has car->move row->next item->car", "r23-pointer-arrow");
+
+    // 3. Vietnamese single colon & Vietnamese text arrows ("Hà Nội -> Đà Nẵng", "A->Đi") stay Vietnamese!
+    check(telex, "Vis duj:ddi hocj! Haf Nooij -> DDaf Nawxng (A->DDi thooi)",
+          "Ví dụ:đi học! Hà Nội -> Đà Nẵng (A->Đi thôi)", "r23-vn-colon-and-arrows");
+}
+
 } // namespace
 
 int main() {
@@ -628,6 +647,7 @@ int main() {
     runRound20AllowForeignConsonantsOption();
     runRound21ShellVarsRegexAndLatex();
     runRound22DotfilesCssClassesEllipsisAndUnits();
+    runRound23ScopeAndMemberArrowOperators();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";
