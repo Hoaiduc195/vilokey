@@ -491,6 +491,37 @@ void runRound17VietnameseProvincesAndEthnicNames() {
     check(telex, "book work week task karma koala", "book work week task karma koala", "r17-eng-k-words");
 }
 
+// ============================================================================
+// ROUND 18: Split-Circumflex Early Tone ("tieseng"->"tiếng") & Qu/Gi Permutations
+// ============================================================================
+void runRound18SplitCircumflexAndQuGiPermutations() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+    VnEngine vni({InputMethod::Vni, true, true, true, true, true, false});
+
+    // Split-circumflex where tone key is pressed between the 1st and 2nd vowel key:
+    check(telex, "tieseng ", "tiếng ", "r18-split-circumflex-tieng");
+    check(telex, "thuese ", "thuế ", "r18-split-circumflex-thue");
+    check(telex, "yeseu ", "yếu ", "r18-split-circumflex-yeu");
+    check(telex, "ddiejne ", "điện ", "r18-split-circumflex-dien");
+    check(telex, "quosoc ", "quốc ", "r18-split-circumflex-quoc");
+    check(telex, "quocos ", "quốc ", "r18-delayed-circumflex-quoc");
+    check(telex, "gieseng ", "giếng ", "r18-split-circumflex-gieng");
+    check(telex, "giese ", "giế ", "r18-split-circumflex-gie");
+
+    // English words ending in -se / -re ("ties ", "use", "user", "pure", "hire", "rise") STILL restore!
+    check(telex, "ties ", "ties ", "r18-eng-ties-boundary-restore");
+    check(telex, "use user users pure sure hire tire wire rise wise",
+          "use user users pure sure hire tire wire rise wise", "r18-eng-immediate-preserved");
+
+    // VNI permutations on qu/gi/thuở/huơ/khuỷu
+    check(vni, "quo6c1 ", "quốc ", "r18-vni-quoc-1");
+    check(vni, "quoc61 ", "quốc ", "r18-vni-quoc-2");
+    check(vni, "quo73 ", "quở ", "r18-vni-quo-horn");
+    check(vni, "thuo73 ", "thuở ", "r18-vni-thuo");
+    check(vni, "huo7 ", "huơ ", "r18-vni-huo");
+    check(vni, "khuyu3 ", "khuỷu ", "r18-vni-khuyu");
+}
+
 } // namespace
 
 int main() {
@@ -506,6 +537,7 @@ int main() {
     runRound11CliFlagsVsVietnameseHyphens();
     runRound16QuickConsonantCapsAndUndo();
     runRound17VietnameseProvincesAndEthnicNames();
+    runRound18SplitCircumflexAndQuGiPermutations();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";

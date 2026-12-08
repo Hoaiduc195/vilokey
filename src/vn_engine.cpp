@@ -275,8 +275,7 @@ bool isValidCompleteRhyme(const std::u32string& onset,
 // by adding future modifiers (circumflex/horn/breve) or trailing vowels/codas.
 bool isValidInProgressRhyme(const std::u32string& onset,
                             const std::u32string& nuc,
-                            const std::u32string& coda,
-                            int current_tone) {
+                            const std::u32string& coda) {
     if (isValidCompleteRhyme(onset, nuc, coda)) return true;
 
     // Multi-letter coda prefixes ('c' on the way to 'ch', e.g. "khuếch", "nguệch";
@@ -312,15 +311,12 @@ bool isValidInProgressRhyme(const std::u32string& onset,
         return false;
     };
 
-    // Plain "ie", "ye", "ue" only act as prefixes for "iê", "yê", "uê" before a tone is placed on the first vowel;
-    // if a tone was already placed before 'e' (e.g. "use", "user", "pure", "sure", "hire", "tire", "rise", "wise"),
-    // it is an English word rather than Vietnamese.
-    if (nuc == U"ie") return current_tone == 0 && tryUpgraded(U"iê");
-    if (nuc == U"ye") return current_tone == 0 && tryUpgraded(U"yê");
+    if (nuc == U"ie") return tryUpgraded(U"iê");
+    if (nuc == U"ye") return tryUpgraded(U"yê");
     if (nuc == U"uo") return tryUpgraded(U"uô") || tryUpgraded(U"ươ");
     if (nuc == U"ưo" || nuc == U"uơ") return tryUpgraded(U"ươ");
     if (nuc == U"ua") return tryUpgraded(U"uâ") || tryUpgraded(U"ưa");
-    if (nuc == U"ue") return current_tone == 0 && tryUpgraded(U"uê");
+    if (nuc == U"ue") return tryUpgraded(U"uê");
     if (nuc == U"oa") return tryUpgraded(U"oă");
     if (nuc == U"uye") return tryUpgraded(U"uyê");
     if (nuc == U"uay") return tryUpgraded(U"uây");
@@ -758,7 +754,7 @@ bool VnEngine::canRemainVietnameseInProgress(const std::u32string& w) const {
         return false;
     }
 
-    if (!isValidInProgressRhyme(ps.onset, ps.toneless_nucleus, ps.coda, ps.tone)) {
+    if (!isValidInProgressRhyme(ps.onset, ps.toneless_nucleus, ps.coda)) {
         return false;
     }
 
@@ -1844,10 +1840,24 @@ EditResult VnEngine::processChar(char ch) {
     }
 
     // Normal character append: normalize "ưo"/"uơ" + coda/glide -> "ươ" and dynamically reposition tone!
+    // Check if appending plain 'e' onto an already-toned 'i'/'y'/non-qu-'u' ("use", "pure", "hire", "rise"):
+    bool english_toned_before_e = false;
+    if (cfg_.spell_check && low == 'e' && !old_word.empty()) {
+        VowelInfo last_old = decodeVowel(old_word.back());
+        bool is_qu = (old_word.size() >= 2 && last_old.base == 9 &&
+                      toLowerVn(old_word[old_word.size() - 2]) == U'q');
+        bool is_gi = (old_word.size() == 2 && last_old.base == 5 &&
+                      toLowerVn(old_word[0]) == U'g');
+        if (!is_qu && !is_gi && last_old.tone != 0 &&
+            (last_old.base == 5 || last_old.base == 9 || last_old.base == 11)) {
+            english_toned_before_e = true;
+        }
+    }
+
     word_.push_back(static_cast<char32_t>(ch));
     raw_.push_back(ch);
 
-    if (!cfg_.spell_check || canRemainVietnameseInProgress(word_)) {
+    if (!english_toned_before_e && (!cfg_.spell_check || canRemainVietnameseInProgress(word_))) {
         normalizeUoCluster();
         repositionExistingTone();
         if (word_ != old_word) {
