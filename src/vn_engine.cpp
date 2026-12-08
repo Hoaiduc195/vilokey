@@ -444,15 +444,16 @@ ParsedSyllable parseSyllable(const std::u32string& w, bool allow_foreign = false
         return ps;
     }
 
-    int first_v = -1, last_v = -1;
-    for (int i = 0; i < static_cast<int>(lw.size()); ++i) {
+    size_t first_v = std::u32string::npos;
+    size_t last_v = 0;
+    for (size_t i = 0; i < lw.size(); ++i) {
         if (decodeVowel(lw[i]).base >= 0) {
-            if (first_v == -1) first_v = i;
+            if (first_v == std::u32string::npos) first_v = i;
             last_v = i;
         }
     }
 
-    if (first_v == -1) {
+    if (first_v == std::u32string::npos) {
         // No vowels at all
         if (lw[0] == U'đ') {
             // Intentional Vietnamese abbreviation starting with 'đ' ("đ", "đc", "đk", "đt", "đh", "đn"...)
@@ -469,13 +470,13 @@ ParsedSyllable parseSyllable(const std::u32string& w, bool allow_foreign = false
     }
 
     // Vowels must be contiguous
-    for (int i = first_v; i <= last_v; ++i) {
+    for (size_t i = first_v; i <= last_v; ++i) {
         if (decodeVowel(lw[i]).base < 0) return ps;
     }
 
     ps.onset = lw.substr(0, first_v);
     ps.coda = lw.substr(last_v + 1);
-    int nuc_start = first_v;
+    size_t nuc_start = first_v;
 
     // Handle 'qu'
     if (ps.onset == U"q") {
@@ -504,11 +505,11 @@ ParsedSyllable parseSyllable(const std::u32string& w, bool allow_foreign = false
     if (!isValidOnset(ps.onset, allow_foreign)) return ps;
     if (!isValidCoda(ps.coda)) return ps;
 
-    int nuc_len = last_v - nuc_start + 1;
+    size_t nuc_len = last_v - nuc_start + 1;
     if (nuc_len < 1 || nuc_len > 3) return ps;
 
     ps.first_nucleus_base = decodeVowel(lw[nuc_start]).base;
-    for (int i = nuc_start; i <= last_v; ++i) {
+    for (size_t i = nuc_start; i <= last_v; ++i) {
         VowelInfo vi = decodeVowel(lw[i]);
         ps.toneless_nucleus.push_back(tonelessBaseChar(vi.base));
         if (vi.tone != 0) ps.tone = vi.tone;
@@ -820,9 +821,9 @@ void VnEngine::syncRawAfterBackspace(char32_t deleted_cp) {
     // remove its last matching occurrence from raw_ to preserve exact original casing.
     if (deleted_cp <= 0x7F) {
         char target = static_cast<char>(std::tolower(static_cast<unsigned char>(deleted_cp)));
-        for (int i = static_cast<int>(raw_.size()) - 1; i >= 0; --i) {
-            if (static_cast<char>(std::tolower(static_cast<unsigned char>(raw_[i]))) == target) {
-                raw_.erase(static_cast<size_t>(i), 1);
+        for (size_t i = raw_.size(); i > 0; --i) {
+            if (static_cast<char>(std::tolower(static_cast<unsigned char>(raw_[i - 1]))) == target) {
+                raw_.erase(i - 1, 1);
                 return;
             }
         }
@@ -926,8 +927,8 @@ bool VnEngine::canRemainVietnameseInProgress(const std::u32string& w) const {
 }
 
 int VnEngine::findToneTargetIndex(const std::u32string& w) const {
-    std::vector<int> v_idx;
-    for (int i = 0; i < static_cast<int>(w.size()); ++i) {
+    std::vector<size_t> v_idx;
+    for (size_t i = 0; i < w.size(); ++i) {
         if (decodeVowel(w[i]).base >= 0) {
             v_idx.push_back(i);
         }
@@ -936,7 +937,7 @@ int VnEngine::findToneTargetIndex(const std::u32string& w) const {
 
     // Handle 'qu' and 'gi' where u/i acts as consonant glide when followed by another vowel
     if (v_idx.size() >= 2) {
-        int i0 = v_idx[0];
+        size_t i0 = v_idx[0];
         if (i0 > 0) {
             char32_t prev = toLowerVn(w[i0 - 1]);
             int b0 = decodeVowel(w[i0]).base;
@@ -946,29 +947,29 @@ int VnEngine::findToneTargetIndex(const std::u32string& w) const {
         }
     }
 
-    if (v_idx.size() == 1) return v_idx[0];
+    if (v_idx.size() == 1) return static_cast<int>(v_idx[0]);
 
     // Priority 1: modified vowel (ă, â, ê, ô, ơ, ư)
     // Special case: "ươ" -> tone goes on 'ơ' (the second modified vowel)
-    int last_mod = -1;
+    size_t last_mod = 0;
     int mod_count = 0;
-    for (int idx : v_idx) {
+    for (size_t idx : v_idx) {
         if (isModifiedVowelBase(decodeVowel(w[idx]).base)) {
             last_mod = idx;
             ++mod_count;
         }
     }
-    if (mod_count > 0) return last_mod;
+    if (mod_count > 0) return static_cast<int>(last_mod);
 
-    bool has_coda = (v_idx.back() < static_cast<int>(w.size()) - 1);
+    bool has_coda = (v_idx.back() + 1 < w.size());
 
     if (v_idx.size() >= 3) {
-        return v_idx[1];
+        return static_cast<int>(v_idx[1]);
     }
 
     // Exactly 2 plain vowels
     if (has_coda) {
-        return v_idx[1];
+        return static_cast<int>(v_idx[1]);
     }
 
     // Open syllable with 2 plain vowels
@@ -977,11 +978,11 @@ int VnEngine::findToneTargetIndex(const std::u32string& w) const {
 
     // oa, oe, uy
     if ((c0 == U'o' && (c1 == U'a' || c1 == U'e')) || (c0 == U'u' && c1 == U'y')) {
-        return cfg_.modern_tone ? v_idx[1] : v_idx[0];
+        return static_cast<int>(cfg_.modern_tone ? v_idx[1] : v_idx[0]);
     }
 
     // ia, ua, ai, ao, au, ay, eo, iu, oi, ui, ...
-    return v_idx[0];
+    return static_cast<int>(v_idx[0]);
 }
 
 void VnEngine::normalizeUoCluster() {
@@ -1018,7 +1019,7 @@ void VnEngine::repositionExistingTone() {
     int target = findToneTargetIndex(word_);
     if (target < 0) return;
 
-    if (tone_count == 1 && decodeVowel(word_[target]).tone == existing_tone) {
+    if (tone_count == 1 && decodeVowel(word_[static_cast<size_t>(target)]).tone == existing_tone) {
         return; // Already at the optimal position
     }
 
@@ -1112,18 +1113,20 @@ bool VnEngine::tryApplyCircumflex(char32_t target, bool consecutive_same_key) {
     }
 
     // Only examine vowels within the contiguous vowel cluster
-    int first_v = -1, last_v = -1;
-    for (int i = 0; i < static_cast<int>(word_.size()); ++i) {
+    size_t first_v = std::u32string::npos;
+    size_t last_v = 0;
+    for (size_t i = 0; i < word_.size(); ++i) {
         if (decodeVowel(word_[i]).base >= 0) {
-            if (first_v == -1) first_v = i;
+            if (first_v == std::u32string::npos) first_v = i;
             last_v = i;
-        } else if (first_v != -1) {
+        } else if (first_v != std::u32string::npos) {
             break;
         }
     }
-    if (first_v == -1) return false;
+    if (first_v == std::u32string::npos) return false;
 
-    for (int i = last_v; i >= first_v; --i) {
+    for (size_t it = last_v + 1; it > first_v; --it) {
+        size_t i = it - 1;
         VowelInfo vi = decodeVowel(word_[i]);
         if (vi.base < 0) continue;
         char32_t plain = plainBaseChar(vi.base);
@@ -1161,7 +1164,8 @@ bool VnEngine::tryApplyBreve(bool consecutive_same_key) {
         return false;
     }
 
-    for (int i = static_cast<int>(word_.size()) - 1; i >= 0; --i) {
+    for (size_t it = word_.size(); it > 0; --it) {
+        size_t i = it - 1;
         VowelInfo vi = decodeVowel(word_[i]);
         if (vi.base == 0 || vi.base == 1 || vi.base == 2) {
             if (vi.base == 1) {
@@ -1183,8 +1187,8 @@ bool VnEngine::tryApplyHorn(char32_t target, bool consecutive_same_key, char /*r
     }
 
     // Collect active vowel indices (excluding 'u' of 'qu' and 'i' of 'gi'+vowel)
-    std::vector<int> v_idx;
-    for (int i = 0; i < static_cast<int>(word_.size()); ++i) {
+    std::vector<size_t> v_idx;
+    for (size_t i = 0; i < word_.size(); ++i) {
         if (decodeVowel(word_[i]).base >= 0) {
             v_idx.push_back(i);
         }
@@ -1192,7 +1196,7 @@ bool VnEngine::tryApplyHorn(char32_t target, bool consecutive_same_key, char /*r
     if (v_idx.empty()) return false;
 
     if (v_idx.size() >= 2) {
-        int i0 = v_idx[0];
+        size_t i0 = v_idx[0];
         if (i0 > 0) {
             char32_t prev = toLowerVn(word_[i0 - 1]);
             int b0 = decodeVowel(word_[i0]).base;
@@ -1215,14 +1219,14 @@ bool VnEngine::tryApplyHorn(char32_t target, bool consecutive_same_key, char /*r
     // 2. Check "uo" / "ưo" / "uơ" / "ươ" cluster at the start of active vowels
     //    (covers "thuowng", "truongw", "truwowngf", "nguoiw", "huouw", "ruouw", "thuowr", "huow")
     if (v_idx.size() >= 2) {
-        int idx0 = v_idx[0];
-        int idx1 = v_idx[1];
+        size_t idx0 = v_idx[0];
+        size_t idx1 = v_idx[1];
         VowelInfo v0 = decodeVowel(word_[idx0]);
         VowelInfo v1 = decodeVowel(word_[idx1]);
         if (plainBaseChar(v0.base) == U'u' && plainBaseChar(v1.base) == U'o') {
             std::u32string onset;
-            for (int k = 0; k < idx0; ++k) onset.push_back(toLowerVn(word_[k]));
-            bool has_after_o = (idx1 + 1 < static_cast<int>(word_.size()));
+            for (size_t k = 0; k < idx0; ++k) onset.push_back(toLowerVn(word_[k]));
+            bool has_after_o = (idx1 + 1 < word_.size());
             bool is_thuo_huo_open = !has_after_o && (onset == U"th" || onset == U"h");
 
             // Already fully horned ("ươ", or open "thuơ"/"huơ")
@@ -1253,8 +1257,8 @@ bool VnEngine::tryApplyHorn(char32_t target, bool consecutive_same_key, char /*r
 
     // 3. Check "ua" / "ưa" (non-qu, since 'qu' was already stripped above): target 'u' <-> 'ư' ("mưa", "giữa")
     if (v_idx.size() == 2) {
-        int idx0 = v_idx[0];
-        int idx1 = v_idx[1];
+        size_t idx0 = v_idx[0];
+        size_t idx1 = v_idx[1];
         VowelInfo v0 = decodeVowel(word_[idx0]);
         VowelInfo v1 = decodeVowel(word_[idx1]);
         if (plainBaseChar(v0.base) == U'u' && plainBaseChar(v1.base) == U'a') {
@@ -1271,8 +1275,8 @@ bool VnEngine::tryApplyHorn(char32_t target, bool consecutive_same_key, char /*r
     }
 
     // 4. Single target vowel ('o'/'ô'/'ơ' or 'u'/'ư') from right to left among active vowels
-    for (int k = static_cast<int>(v_idx.size()) - 1; k >= 0; --k) {
-        int i = v_idx[k];
+    for (size_t kt = v_idx.size(); kt > 0; --kt) {
+        size_t i = v_idx[kt - 1];
         VowelInfo vi = decodeVowel(word_[i]);
         char32_t plain = plainBaseChar(vi.base);
         if (target != 0 && plain != target) continue;

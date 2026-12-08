@@ -83,20 +83,20 @@ std::string buildExpectedSyllable(const std::u32string& onset,
                                   bool modern_tone) {
     // Note: "gi" + "ê..." merges 'i' into "giê..." (already onset="gi", nuc="ê...")
     std::u32string w = onset;
-    int nuc_offset = static_cast<int>(w.size());
+    size_t nuc_offset = w.size();
     w.append(nuc);
-    for (char c : coda) w.push_back(static_cast<char32_t>(c));
+    for (char c : coda) w.push_back(static_cast<char32_t>(static_cast<unsigned char>(c)));
 
     // Determine tone target within nuc (indices 0 .. nuc.size()-1)
-    int target_in_nuc = 0;
+    size_t target_in_nuc = 0;
     if (nuc.size() == 1) {
         target_in_nuc = 0;
     } else {
-        int last_mod = -1;
-        for (int i = 0; i < static_cast<int>(nuc.size()); ++i) {
+        size_t last_mod = std::u32string::npos;
+        for (size_t i = 0; i < nuc.size(); ++i) {
             if (isModifiedBase(baseIndexOf(nuc[i]))) last_mod = i;
         }
-        if (last_mod >= 0) {
+        if (last_mod != std::u32string::npos) {
             target_in_nuc = last_mod;
         } else if (nuc.size() >= 3) {
             target_in_nuc = 1;
@@ -112,10 +112,10 @@ std::string buildExpectedSyllable(const std::u32string& onset,
         }
     }
 
-    int target_idx = nuc_offset + target_in_nuc;
+    size_t target_idx = nuc_offset + target_in_nuc;
     int b = baseIndexOf(w[target_idx]);
     VNWIN_REQUIRE(b >= 0);
-    w[target_idx] = kVowelTable[b][tone];
+    w[target_idx] = kVowelTable[static_cast<size_t>(b)][static_cast<size_t>(tone)];
     return utf32ToUtf8(w);
 }
 

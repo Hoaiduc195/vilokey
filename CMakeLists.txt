@@ -9,55 +9,60 @@ option(BUILD_TESTS "Build unit tests" ON)
 
 include(GNUInstallDirs)
 
+set(VNWIN_ADDON_WARNINGS
+    -Wall -Wextra -Wpedantic -Wshadow -Woverloaded-virtual -Wformat=2)
+set(VNWIN_STRICT_WARNINGS
+    ${VNWIN_ADDON_WARNINGS} -Wconversion -Wsign-conversion -Wcast-qual -Wold-style-cast)
+
 add_library(vn_engine STATIC src/vn_engine.cpp)
 target_include_directories(vn_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set_target_properties(vn_engine PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON)
-target_compile_options(vn_engine PRIVATE -Wall -Wextra)
+target_compile_options(vn_engine PRIVATE ${VNWIN_STRICT_WARNINGS})
 
 add_executable(vnwin-sim src/vnwin_sim.cpp)
 target_link_libraries(vnwin-sim PRIVATE vn_engine)
-target_compile_options(vnwin-sim PRIVATE -Wall -Wextra)
+target_compile_options(vnwin-sim PRIVATE ${VNWIN_STRICT_WARNINGS})
 install(TARGETS vnwin-sim DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
 if(BUILD_TESTS)
     enable_testing()
     add_executable(test_vn_engine tests/test_vn_engine.cpp)
     target_link_libraries(test_vn_engine PRIVATE vn_engine)
-    target_compile_options(test_vn_engine PRIVATE -Wall -Wextra)
+    target_compile_options(test_vn_engine PRIVATE ${VNWIN_STRICT_WARNINGS})
     add_test(NAME test_vn_engine COMMAND test_vn_engine)
 
     add_executable(test_vn_syllables_exhaustive tests/test_vn_syllables_exhaustive.cpp)
     target_link_libraries(test_vn_syllables_exhaustive PRIVATE vn_engine)
-    target_compile_options(test_vn_syllables_exhaustive PRIVATE -Wall -Wextra)
+    target_compile_options(test_vn_syllables_exhaustive PRIVATE ${VNWIN_STRICT_WARNINGS})
     add_test(NAME test_vn_syllables_exhaustive COMMAND test_vn_syllables_exhaustive)
 
     add_executable(test_rounds_audit tests/test_rounds_audit.cpp)
     target_link_libraries(test_rounds_audit PRIVATE vn_engine)
-    target_compile_options(test_rounds_audit PRIVATE -Wall -Wextra)
+    target_compile_options(test_rounds_audit PRIVATE ${VNWIN_STRICT_WARNINGS})
     add_test(NAME test_rounds_audit COMMAND test_rounds_audit)
 
     add_executable(test_invariants tests/test_invariants.cpp)
     target_link_libraries(test_invariants PRIVATE vn_engine)
-    target_compile_options(test_invariants PRIVATE -Wall -Wextra)
+    target_compile_options(test_invariants PRIVATE ${VNWIN_STRICT_WARNINGS})
     add_test(NAME test_invariants COMMAND test_invariants)
 
     add_executable(test_bilingual_corpus tests/test_bilingual_corpus.cpp)
     target_link_libraries(test_bilingual_corpus PRIVATE vn_engine)
-    target_compile_options(test_bilingual_corpus PRIVATE -Wall -Wextra)
+    target_compile_options(test_bilingual_corpus PRIVATE ${VNWIN_STRICT_WARNINGS})
     add_test(NAME test_bilingual_corpus COMMAND test_bilingual_corpus)
 
     add_executable(test_benchmark tests/test_benchmark.cpp)
     target_link_libraries(test_benchmark PRIVATE vn_engine)
-    target_compile_options(test_benchmark PRIVATE -Wall -Wextra)
+    target_compile_options(test_benchmark PRIVATE ${VNWIN_STRICT_WARNINGS})
     add_test(NAME test_benchmark COMMAND test_benchmark)
 
     find_package(Threads REQUIRED)
     add_executable(test_thread_safety tests/test_thread_safety.cpp)
     target_link_libraries(test_thread_safety PRIVATE vn_engine Threads::Threads)
-    target_compile_options(test_thread_safety PRIVATE -Wall -Wextra)
+    target_compile_options(test_thread_safety PRIVATE ${VNWIN_STRICT_WARNINGS})
     add_test(NAME test_thread_safety COMMAND test_thread_safety)
 
     add_test(NAME test_cli_tools
@@ -76,12 +81,12 @@ if(BUILD_FCITX5_ADDON)
         PREFIX "lib"
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON)
-    target_compile_options(vnwin PRIVATE -Wall -Wextra)
+    target_compile_options(vnwin PRIVATE ${VNWIN_ADDON_WARNINGS})
 
     if(BUILD_TESTS)
         add_executable(test_fcitx5_integration tests/test_fcitx5_integration.cpp src/vnwin.cpp)
         target_link_libraries(test_fcitx5_integration PRIVATE vn_engine Fcitx5::Core)
-        target_compile_options(test_fcitx5_integration PRIVATE -Wall -Wextra)
+        target_compile_options(test_fcitx5_integration PRIVATE ${VNWIN_ADDON_WARNINGS})
         add_test(NAME test_fcitx5_integration COMMAND test_fcitx5_integration)
     endif()
 
