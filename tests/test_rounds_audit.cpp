@@ -158,11 +158,56 @@ void runRound2LiteratureUrlsPathsAndMarkdown() {
           "r2-markdown");
 }
 
+// ============================================================================
+// ROUND 3: Human Typo Corrections, Multi-Backspace Mid-Word Edits & VNI Numbers
+// ============================================================================
+void runRound3TypoFixesBackspaceAndVniNumbers() {
+    VnEngine telex({InputMethod::Telex, true, true, true, true, true, false});
+    VnEngine vni({InputMethod::Vni, true, true, true, true, true, false});
+
+    // 1. Tone & modifier overwrites (fixing wrong tone on the fly without Backspace)
+    check(telex, "toanfs", "toán", "r3-tone-overwrite-1");
+    check(telex, "toansf", "toàn", "r3-tone-overwrite-2");
+    check(telex, "toanszf", "toàn", "r3-tone-clear-then-set");
+    check(telex, "hoawcsj", "hoặc", "r3-stop-coda-tone-overwrite");
+    check(telex, "taamw", "tăm", "r3-circumflex-to-breve");
+    check(telex, "toosw", "tớ", "r3-o-circumflex-to-horn");
+
+    // 2. Realistic mid-word Backspace surgeries
+    check(telex, "nguyeexn\b\beenx", "nguyễn", "r3-bs-nguyen");
+    check(telex, "truwowngf\b\bng", "trường", "r3-bs-truong");
+    check(telex, "dduwowcj\bngf", "đường", "r3-bs-duoc-to-duong");
+    check(telex, "windows\b\b\b\b\b\b\btieengs Vieetj", "tiếng Việt", "r3-bs-eng-to-vn");
+    check(telex, "tieengs\b\b\b\b\bwindows", "windows", "r3-bs-vn-to-eng");
+    check(telex, "tesst\b\b\b\btieengs", "tiếng", "r3-bs-escaped-reset");
+
+    // 3. VNI mode mixed with version strings, IPs, dates, hashes, and Linux packages
+    check(vni,
+          "Phie6n ba3n v0.2.0 nga2y 2026-12-08 tre6n Arch Linux (aarch64 / x86_64)",
+          "Phiên bản v0.2.0 ngày 2026-12-08 trên Arch Linux (aarch64 / x86_64)",
+          "r3-vni-versions-dates");
+    check(vni,
+          "Ca2i fcitx5 gtk4 qt6 x11 wayland tre6n 192.168.1.1:8080",
+          "Cài fcitx5 gtk4 qt6 x11 wayland trên 192.168.1.1:8080",
+          "r3-vni-linux-pkgs-ip");
+    check(vni,
+          "Ma4 ba8m sha256 base64 utf8 ipv6 h264 mp3 mp4 win11 i7 i9",
+          "Mã băm sha256 base64 utf8 ipv6 h264 mp3 mp4 win11 i7 i9",
+          "r3-vni-tech-tokens");
+    check(vni, "ta6m8", "tăm", "r3-vni-6-to-8");
+    check(vni, "ta8m6", "tâm", "r3-vni-8-to-6");
+    check(vni, "to6n7", "tơn", "r3-vni-6-to-7");
+    check(vni, "to7n6", "tôn", "r3-vni-7-to-6");
+    check(vni, "toan21", "toán", "r3-vni-tone-overwrite");
+    check(vni, "toan102", "toàn", "r3-vni-clear-reapply");
+}
+
 } // namespace
 
 int main() {
     runRound1CasingAndIdentifiers();
     runRound2LiteratureUrlsPathsAndMarkdown();
+    runRound3TypoFixesBackspaceAndVniNumbers();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " / " << g_checks << " checks FAILED in audit rounds!\n";
