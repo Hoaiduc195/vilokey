@@ -6,6 +6,7 @@
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputpanel.h>
 #include <fcitx/surroundingtext.h>
+#include <fcitx/userinterfacemanager.h>
 
 #include <algorithm>
 #include <cctype>
@@ -116,8 +117,8 @@ void VnWinState::cancelPendingCommit() {
 
 VnWinEngine::VnWinEngine(fcitx::Instance* instance)
     : instance_(instance),
-      factory_([this](fcitx::InputContext&) {
-          return new VnWinState(makeEngineConfig());
+      factory_([this](fcitx::InputContext& ic) {
+          return new VnWinState(makeEngineConfig(), isDefaultEnglishApp(&ic));
       }) {
     reloadConfig();
     instance_->inputContextManager().registerProperty("vnwinState", &factory_);
@@ -200,6 +201,50 @@ bool VnWinEngine::isExcludedApp(fcitx::InputContext* ic) const {
         }
     }
     return false;
+}
+
+bool VnWinEngine::isDefaultEnglishApp(fcitx::InputContext* ic) const {
+    if (!ic) return false;
+    std::string prog = toLowerAscii(ic->program());
+    if (prog.empty()) return false;
+    for (const auto& pat_raw : *config_.defaultEnglishApps) {
+        if (pat_raw.empty()) continue;
+        std::string pat = toLowerAscii(pat_raw);
+        if (pat.find('*') != std::string::npos || pat.find('?') != std::string::npos) {
+            if (wildcardMatch(pat, prog)) return true;
+        } else if (prog.find(pat) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool VnWinEngine::isEffectiveEnglishMode(fcitx::InputContext* ic) const {
+    if (!ic) return false;
+    if (isExcludedApp(ic)) return true;
+    if (auto* st = ic->propertyFor(&factory_)) {
+        return st->englishSubMode();
+    }
+    return false;
+}
+
+std::string VnWinEngine::subMode(const fcitx::InputMethodEntry&,
+                                 fcitx::InputContext& ic) {
+    if (isEffectiveEnglishMode(&ic)) {
+        return _("English (Bypass)");
+    }
+    return (*config_.inputMethod == InputMethod::Vni) ? _("Tiếng Việt (VNI)")
+                                                      : _("Tiếng Việt (Telex)");
+}
+
+std::string VnWinEngine::subModeIconImpl(const fcitx::InputMethodEntry&,
+                                         fcitx::InputContext& ic) {
+    return isEffectiveEnglishMode(&ic) ? "fcitx-vnwin-en" : "fcitx-vnwin";
+}
+
+std::string VnWinEngine::subModeLabelImpl(const fcitx::InputMethodEntry&,
+                                          fcitx::InputContext& ic) {
+    return isEffectiveEnglishMode(&ic) ? "EN" : "VN";
 }
 
 bool VnWinEngine::canSafelyUseSurroundingText(fcitx::InputContext* ic,
@@ -343,7 +388,18 @@ void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
         state->flushPendingCommit(ic);
     }
 
-    if (isExcludedApp(ic) ||
+    // Optional per-window VN/EN sub-mode toggle hotkey
+    if (!config_.toggleVnEnKeys->empty() &&
+        (keyEvent.rawKey().checkKeyList(*config_.toggleVnEnKeys) ||
+         keyEvent.key().checkKeyList(*config_.toggleVnEnKeys))) {
+        state->setEnglishSubMode(!state->englishSubMode());
+        instance_->userInterfaceManager().update(
+            fcitx::UserInterfaceComponent::StatusArea, ic);
+        keyEvent.filterAndAccept();
+        return;
+    }
+
+    if (isExcludedApp(ic) || state->englishSubMode() ||
         ic->capabilityFlags().test(fcitx::CapabilityFlag::Password)) {
         state->resetEngineState();
         return;

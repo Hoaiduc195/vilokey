@@ -88,6 +88,16 @@ FCITX_CONFIGURATION(
         "RestoreWordKeys",
         _("Instant Word-Restore Hotkey (Khôi phục từ đang gõ về Tiếng Anh)"),
         {fcitx::Key("Shift+Escape")}};
+    fcitx::Option<fcitx::KeyList> toggleVnEnKeys{
+        this,
+        "ToggleVnEnKeys",
+        _("Per-Window VN/EN Sub-Mode Toggle Hotkey (optional internal toggle)"),
+        {}};
+    fcitx::Option<std::vector<std::string>> defaultEnglishApps{
+        this,
+        "DefaultEnglishApps",
+        _("Start in English Sub-Mode for Apps (can still toggle to VN, e.g. kitty, nvim)"),
+        {}};
     fcitx::OptionWithAnnotation<OutputMode, OutputModeI18NAnnotation> outputMode{
         this, "OutputMode", _("No-Preedit Output Mode"), OutputMode::Auto};
     fcitx::Option<int, fcitx::IntConstrain> backspaceDelayMs{
@@ -109,11 +119,18 @@ FCITX_CONFIGURATION(
 
 class VnWinState : public fcitx::InputContextProperty {
 public:
-    explicit VnWinState(const EngineConfig& cfg) : engine_(cfg) {}
+    explicit VnWinState(const EngineConfig& cfg, bool english_submode = false)
+        : engine_(cfg), english_submode_(english_submode) {}
 
     VnEngine& engine() { return engine_; }
     void setIgnoreSynthetic(bool v) { ignore_synthetic_ = v; }
     bool ignoreSynthetic() const { return ignore_synthetic_; }
+
+    bool englishSubMode() const { return english_submode_; }
+    void setEnglishSubMode(bool en) {
+        english_submode_ = en;
+        resetEngineState();
+    }
 
     void setSurroundingVerifiedForWord(bool v) { surrounding_verified_for_word_ = v; }
     bool surroundingVerifiedForWord() const { return surrounding_verified_for_word_; }
@@ -135,6 +152,7 @@ public:
 
 private:
     VnEngine engine_;
+    bool english_submode_ = false;
     bool ignore_synthetic_ = false;
     bool surrounding_verified_for_word_ = false;
     std::string pending_commit_;
@@ -154,6 +172,13 @@ public:
     void reset(const fcitx::InputMethodEntry& entry,
                fcitx::InputContextEvent& event) override;
 
+    std::string subMode(const fcitx::InputMethodEntry& entry,
+                        fcitx::InputContext& ic) override;
+    std::string subModeIconImpl(const fcitx::InputMethodEntry& entry,
+                                fcitx::InputContext& ic) override;
+    std::string subModeLabelImpl(const fcitx::InputMethodEntry& entry,
+                                 fcitx::InputContext& ic) override;
+
     const fcitx::Configuration* getConfig() const override { return &config_; }
     void setConfig(const fcitx::RawConfig& config) override;
     void reloadConfig() override;
@@ -165,6 +190,8 @@ private:
 
     EngineConfig makeEngineConfig() const;
     bool isExcludedApp(fcitx::InputContext* ic) const;
+    bool isDefaultEnglishApp(fcitx::InputContext* ic) const;
+    bool isEffectiveEnglishMode(fcitx::InputContext* ic) const;
     bool canSafelyUseSurroundingText(fcitx::InputContext* ic, const EditResult& res) const;
     void applyEdit(fcitx::InputContext* ic, VnWinState* state, const EditResult& res);
 };
