@@ -335,9 +335,10 @@ void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
         return;
     }
 
-    // EVKey-style instant word-restore hotkey (checked before Ctrl/Alt shortcut reset
-    // so users can also bind Alt+<key> or Ctrl+Alt+<key> if desired).
-    if (key.checkKeyList(*config_.restoreWordKeys)) {
+    // EVKey-style instant word-restore hotkey: check both rawKey() and normalized key()
+    // because Fcitx5 Key::normalize() strips Shift from non-printable keys like Shift+Escape!
+    if (keyEvent.rawKey().checkKeyList(*config_.restoreWordKeys) ||
+        key.checkKeyList(*config_.restoreWordKeys)) {
         EditResult restored = state->engine().restoreCurrentWord();
         if (restored.handled) {
             keyEvent.filterAndAccept();

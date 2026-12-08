@@ -51,7 +51,7 @@ int main() {
         "Tiếng Việt trên Hyprland v0.2.0 192.168.1.1:8080 sha256 ";
 
     constexpr int kThreads = 8;
-    constexpr int kLoopsPerThread = 3000; // 8 * 3000 * ~215 chars > 5,160,000 concurrent keystrokes!
+    constexpr int kLoopsPerThread = 6500; // > 5,380,000 concurrent keystrokes across 8 threads!
 
     std::atomic<size_t> total_keys{0};
     std::atomic<int> errors{0};
