@@ -1,27 +1,34 @@
-# Maintainer: eikcud
+# Maintainer: fcitx5-vnwin contributors
 pkgname=fcitx5-vnwin
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc="Windows-like (no-preedit) Vietnamese Input Method for Fcitx5"
+pkgdesc="Windows-like (UniKey/EVKey no-preedit) Vietnamese Input Method for Fcitx5"
 arch=('x86_64' 'aarch64')
-url="https://github.com/eikcud/fcitx5-vnwin"
+url="https://github.com/Hoaiduc195/fcitx5-vnwin"
 license=('MIT')
-depends=('fcitx5')
+depends=('fcitx5' 'hicolor-icon-theme')
+optdepends=(
+    'fcitx5-configtool: GUI configuration tool for VNWin settings'
+    'fcitx5-gtk: GTK3/GTK4 input method module support'
+    'fcitx5-qt: Qt5/Qt6 input method module support'
+)
 makedepends=('cmake' 'extra-cmake-modules' 'gcc')
 source=()
 
 build() {
-    cmake -B build -S "${startdir}/.." \
+    cmake -B "${srcdir}/build" -S "${startdir}/.." \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_FCITX5_ADDON=ON \
         -DBUILD_TESTS=ON
-    cmake --build build -j"$(nproc)"
+    cmake --build "${srcdir}/build" -j"$(nproc)"
 }
 
 check() {
-    ctest --test-dir build --output-on-failure
+    ctest --test-dir "${srcdir}/build" --output-on-failure
 }
 
 package() {
-    DESTDIR="${pkgdir}" cmake --install build
+    DESTDIR="${pkgdir}" cmake --install "${srcdir}/build"
+    install -Dm644 "${startdir}/../LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

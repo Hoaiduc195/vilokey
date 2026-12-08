@@ -1,24 +1,29 @@
 cmake_minimum_required(VERSION 3.16)
-project(fcitx5-vnwin VERSION 0.1.0 LANGUAGES CXX)
+project(fcitx5-vnwin VERSION 0.2.0 LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(BUILD_FCITX5_ADDON "Build the Fcitx5 addon shared library" ON)
 option(BUILD_TESTS "Build unit tests" ON)
 
+include(GNUInstallDirs)
+
 add_library(vn_engine STATIC src/vn_engine.cpp)
 target_include_directories(vn_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set_target_properties(vn_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_options(vn_engine PRIVATE -Wall -Wextra)
 
 if(BUILD_TESTS)
     enable_testing()
     add_executable(test_vn_engine tests/test_vn_engine.cpp)
     target_link_libraries(test_vn_engine PRIVATE vn_engine)
+    target_compile_options(test_vn_engine PRIVATE -Wall -Wextra)
     add_test(NAME test_vn_engine COMMAND test_vn_engine)
 
     add_executable(test_vn_syllables_exhaustive tests/test_vn_syllables_exhaustive.cpp)
     target_link_libraries(test_vn_syllables_exhaustive PRIVATE vn_engine)
+    target_compile_options(test_vn_syllables_exhaustive PRIVATE -Wall -Wextra)
     add_test(NAME test_vn_syllables_exhaustive COMMAND test_vn_syllables_exhaustive)
 endif()
 
@@ -29,6 +34,7 @@ if(BUILD_FCITX5_ADDON)
     add_library(vnwin MODULE src/vnwin.cpp)
     target_link_libraries(vnwin PRIVATE vn_engine Fcitx5::Core)
     set_target_properties(vnwin PROPERTIES PREFIX "lib")
+    target_compile_options(vnwin PRIVATE -Wall -Wextra)
 
     install(TARGETS vnwin DESTINATION "${FCITX_INSTALL_ADDONDIR}")
 
@@ -40,4 +46,17 @@ if(BUILD_FCITX5_ADDON)
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/vnwin-im.conf"
             RENAME "vnwin.conf"
             DESTINATION "${FCITX_INSTALL_PKGDATADIR}/inputmethod")
+
+    install(FILES data/fcitx-vnwin.svg
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+    install(FILES data/fcitx-vnwin.svg
+            RENAME "org.fcitx.Fcitx5.fcitx-vnwin.svg"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+
+    install(PROGRAMS scripts/vnwin-ctl.sh
+            RENAME "vnwin-ctl"
+            DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(PROGRAMS scripts/vnwin-doctor.sh
+            RENAME "vnwin-doctor"
+            DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
