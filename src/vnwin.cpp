@@ -1,15 +1,25 @@
 #include "vnwin.h"
 
+#include <fcitx-utils/key.h>
 #include <fcitx-utils/keysym.h>
 #include <fcitx-utils/standardpath.h>
 #include <fcitx/inputcontext.h>
+#include <fcitx/inputpanel.h>
+#include <fcitx/surroundingtext.h>
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <string_view>
 
 namespace vnwin {
 
 namespace {
+
+// Standard Linux XKB keycode for BackSpace (evdev KEY_BACKSPACE 14 + 8 = 22).
+// Providing the hardware keycode ensures Wayland virtual_keyboard, XWayland,
+// Chromium/Electron, and GPU terminals (Kitty/Alacritty/WezTerm) never drop forwarded BackSpaces.
+constexpr uint32_t kLinuxXkbBackspaceKeycode = 22;
 
 std::string toLowerAscii(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
@@ -18,7 +28,57 @@ std::string toLowerAscii(std::string s) {
     return s;
 }
 
+bool isPureModifierKey(fcitx::KeySym sym) {
+    switch (sym) {
+        case FcitxKey_Shift_L:
+        case FcitxKey_Shift_R:
+        case FcitxKey_Control_L:
+        case FcitxKey_Control_R:
+        case FcitxKey_Alt_L:
+        case FcitxKey_Alt_R:
+        case FcitxKey_Meta_L:
+        case FcitxKey_Meta_R:
+        case FcitxKey_Super_L:
+        case FcitxKey_Super_R:
+        case FcitxKey_Hyper_L:
+        case FcitxKey_Hyper_R:
+        case FcitxKey_Caps_Lock:
+        case FcitxKey_Shift_Lock:
+        case FcitxKey_Num_Lock:
+        case FcitxKey_Scroll_Lock:
+        case FcitxKey_ISO_Level3_Shift:
+        case FcitxKey_ISO_Level5_Shift:
+            return true;
+        default:
+            return false;
+    }
+}
+
+void clearAnyResidualPreedit(fcitx::InputContext* ic) {
+    if (!ic) return;
+    ic->inputPanel().reset();
+    ic->updatePreedit();
+}
+
 } // namespace
+
+void VnWinState::flushPendingCommit(fcitx::InputContext* ic) {
+    if (pending_timer_) {
+        pending_timer_.reset();
+    }
+    if (!pending_commit_.empty()) {
+        std::string text = std::move(pending_commit_);
+        pending_commit_.clear();
+        if (ic) {
+            ic->commitString(text);
+        }
+    }
+}
+
+void VnWinState::cancelPendingCommit() {
+    pending_timer_.reset();
+    pending_commit_.clear();
+}
 
 VnWinEngine::VnWinEngine(fcitx::Instance* instance)
     : instance_(instance),
@@ -33,7 +93,11 @@ EngineConfig VnWinEngine::makeEngineConfig() const {
     EngineConfig cfg;
     cfg.method = *config_.inputMethod;
     cfg.modern_tone = *config_.modernTone;
+    cfg.free_tone_marking = *config_.freeToneMarking;
     cfg.spell_check = *config_.spellCheck;
+    cfg.auto_restore = *config_.autoRestore;
+    cfg.standalone_w = *config_.standaloneW;
+    cfg.bracket_shortcut = *config_.bracketShortcut;
     return cfg;
 }
 
@@ -66,24 +130,70 @@ bool VnWinEngine::isExcludedApp(fcitx::InputContext* ic) const {
     return false;
 }
 
+bool VnWinEngine::canSafelyUseSurroundingText(fcitx::InputContext* ic,
+                                              const EditResult& res) const {
+    if (!ic) return false;
+    auto flags = ic->capabilityFlags();
+    if (!flags.test(fcitx::CapabilityFlag::SurroundingText)) return false;
+    if (flags.test(fcitx::CapabilityFlag::Password)) return false;
+    // Chrome/Chromium Omnibox sets Url flag and silently ignores deleteSurroundingText
+    if (flags.test(fcitx::CapabilityFlag::Url)) return false;
+
+    std::string_view frontend = ic->frontendName();
+    if (frontend == "xim") return false;
+
+    const auto& st = ic->surroundingText();
+    if (!st.isValid()) return false;
+    // Do not use deleteSurroundingText if there is an active text selection
+    if (st.cursor() != st.anchor()) return false;
+
+    if (res.delete_count == 0) return true;
+
+    std::u32string u32 = utf8ToUtf32(st.text());
+    size_t cursor = st.cursor();
+    if (cursor < res.delete_count || cursor > u32.size()) {
+        return false;
+    }
+
+    // Verify that the exact characters immediately preceding the cursor match what our
+    // engine expects to delete. If surrounding text is stale (e.g. fast typing in Electron),
+    // automatically fall back to FakeBackspace so characters are never duplicated.
+    if (!res.deleted_text.empty()) {
+        std::u32string actual = u32.substr(cursor - res.delete_count, res.delete_count);
+        if (actual != res.deleted_text) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void VnWinEngine::activate(const fcitx::InputMethodEntry&,
                            fcitx::InputContextEvent& event) {
-    if (auto* st = event.inputContext()->propertyFor(&factory_)) {
+    auto* ic = event.inputContext();
+    clearAnyResidualPreedit(ic);
+    if (auto* st = ic->propertyFor(&factory_)) {
+        st->flushPendingCommit(ic);
         st->engine().setConfig(makeEngineConfig());
         st->engine().reset();
     }
 }
 
 void VnWinEngine::deactivate(const fcitx::InputMethodEntry&,
-                             fcitx::InputContextEvent& event) {
-    if (auto* st = event.inputContext()->propertyFor(&factory_)) {
+                              fcitx::InputContextEvent& event) {
+    auto* ic = event.inputContext();
+    if (auto* st = ic->propertyFor(&factory_)) {
+        st->flushPendingCommit(ic);
         st->engine().reset();
     }
+    clearAnyResidualPreedit(ic);
 }
 
 void VnWinEngine::reset(const fcitx::InputMethodEntry&,
-                        fcitx::InputContextEvent& event) {
-    if (auto* st = event.inputContext()->propertyFor(&factory_)) {
+                         fcitx::InputContextEvent& event) {
+    auto* ic = event.inputContext();
+    if (auto* st = ic->propertyFor(&factory_)) {
+        st->flushPendingCommit(ic);
         st->engine().reset();
     }
 }
@@ -95,22 +205,49 @@ void VnWinEngine::applyEdit(fcitx::InputContext* ic,
 
     bool use_surrounding = false;
     if (*config_.outputMode == OutputMode::SurroundingText) {
-        use_surrounding = true;
+        use_surrounding = ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
+                          ic->surroundingText().isValid();
     } else if (*config_.outputMode == OutputMode::Auto) {
-        use_surrounding = ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText);
+        use_surrounding = canSafelyUseSurroundingText(ic, res);
     }
 
     if (res.delete_count > 0) {
         if (use_surrounding) {
             ic->deleteSurroundingText(-static_cast<int>(res.delete_count),
                                       static_cast<unsigned int>(res.delete_count));
-        } else {
-            state->setIgnoreSynthetic(true);
-            for (size_t i = 0; i < res.delete_count; ++i) {
-                ic->forwardKey(fcitx::Key(FcitxKey_BackSpace), false);
-                ic->forwardKey(fcitx::Key(FcitxKey_BackSpace), true);
+            if (!res.commit_text.empty()) {
+                ic->commitString(res.commit_text);
             }
-            state->setIgnoreSynthetic(false);
+            return;
+        }
+
+        const fcitx::Key bsKey(FcitxKey_BackSpace, fcitx::KeyStates{}, kLinuxXkbBackspaceKeycode);
+        state->setIgnoreSynthetic(true);
+        for (size_t i = 0; i < res.delete_count; ++i) {
+            ic->forwardKey(bsKey, false);
+            ic->forwardKey(bsKey, true);
+        }
+        state->setIgnoreSynthetic(false);
+
+        int delay_ms = *config_.backspaceDelayMs;
+        if (delay_ms > 0 && !res.commit_text.empty()) {
+            auto ic_ref = ic->watch();
+            uint64_t fire_time = fcitx::now(CLOCK_MONOTONIC) +
+                                 static_cast<uint64_t>(delay_ms) * 1000ULL;
+            auto timer = instance_->eventLoop().addTimeEvent(
+                CLOCK_MONOTONIC,
+                fire_time,
+                0,
+                [this, ic_ref](fcitx::EventSourceTime*, uint64_t) {
+                    if (auto* valid_ic = ic_ref.get()) {
+                        if (auto* st = valid_ic->propertyFor(&factory_)) {
+                            st->flushPendingCommit(valid_ic);
+                        }
+                    }
+                    return false;
+                });
+            state->setPendingCommit(res.commit_text, std::move(timer));
+            return;
         }
     }
 
@@ -121,54 +258,74 @@ void VnWinEngine::applyEdit(fcitx::InputContext* ic,
 
 void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
                            fcitx::KeyEvent& keyEvent) {
-    if (keyEvent.isRelease()) return;
-
     fcitx::InputContext* ic = keyEvent.inputContext();
     auto* state = ic->propertyFor(&factory_);
     if (!state) return;
 
     if (state->ignoreSynthetic()) return;
 
-    if (isExcludedApp(ic)) {
+    if (keyEvent.isRelease()) return;
+
+    // Ensure any delayed commit from a prior keystroke is flushed in strict FIFO order
+    if (state->hasPendingCommit()) {
+        state->flushPendingCommit(ic);
+    }
+
+    if (isExcludedApp(ic) ||
+        ic->capabilityFlags().test(fcitx::CapabilityFlag::Password)) {
         state->engine().reset();
         return;
     }
 
     const fcitx::Key& key = keyEvent.key();
+    fcitx::KeySym sym = key.sym();
 
-    // Ignore shortcuts (Ctrl, Alt, Super) and reset current word buffer
-    if (key.states().testAny(fcitx::KeyStates{fcitx::KeyState::Ctrl,
-                                              fcitx::KeyState::Alt,
-                                              fcitx::KeyState::Super})) {
-        state->engine().reset();
+    // Pure modifier keys (Shift, CapsLock, NumLock...) must not reset the current word
+    if (isPureModifierKey(sym)) {
         return;
     }
 
-    fcitx::KeySym sym = key.sym();
+    // Ignore shortcuts (Ctrl, Alt, Super, Hyper, Meta) and reset current word buffer
+    if (key.states().testAny(fcitx::KeyStates{fcitx::KeyState::Ctrl,
+                                              fcitx::KeyState::Alt,
+                                              fcitx::KeyState::Super,
+                                              fcitx::KeyState::Hyper,
+                                              fcitx::KeyState::Meta})) {
+        state->engine().reset();
+        return;
+    }
 
     if (sym == FcitxKey_BackSpace) {
         state->engine().onBackspace();
         return;
     }
 
-    // Navigation / commit-breaking keys reset word buffer
-    if (sym == FcitxKey_Return || sym == FcitxKey_KP_Enter ||
-        sym == FcitxKey_Tab || sym == FcitxKey_Escape ||
-        sym == FcitxKey_Left || sym == FcitxKey_Right ||
-        sym == FcitxKey_Up || sym == FcitxKey_Down ||
-        sym == FcitxKey_Home || sym == FcitxKey_End ||
-        sym == FcitxKey_Page_Up || sym == FcitxKey_Page_Down ||
-        sym == FcitxKey_Delete) {
-        state->engine().reset();
+    // Translate printable ASCII or Numpad printable characters
+    char ch = '\0';
+    if (sym >= 0x20 && sym <= 0x7E) {
+        ch = static_cast<char>(sym);
+    } else if (sym >= FcitxKey_KP_Space && sym <= FcitxKey_KP_9) {
+        uint32_t ucs = fcitx::Key::keySymToUnicode(sym);
+        if (ucs >= 0x20 && ucs <= 0x7E) {
+            ch = static_cast<char>(ucs);
+        }
+    }
+
+    if (ch == '\0') {
+        // Non-printable key (Return, Tab, Escape, Arrows, Home/End, Delete, F1-F12...):
+        // If Return or Tab is pressed and SurroundingText is verified atomic, flush incomplete English word restore;
+        // otherwise simply reset the buffer without risking synthetic key reordering.
+        if (sym == FcitxKey_Return || sym == FcitxKey_KP_Enter || sym == FcitxKey_Tab) {
+            EditResult wb = state->engine().flushWordBreak();
+            if (wb.handled && canSafelyUseSurroundingText(ic, wb)) {
+                applyEdit(ic, state, wb);
+            }
+        } else {
+            state->engine().reset();
+        }
         return;
     }
 
-    // Only process printable ASCII characters (0x20..0x7E)
-    if (sym < 0x20 || sym > 0x7E) {
-        return;
-    }
-
-    char ch = static_cast<char>(sym);
     EditResult res = state->engine().processChar(ch);
     if (res.handled) {
         keyEvent.filterAndAccept();

@@ -5,13 +5,17 @@
 #include <fcitx-config/configuration.h>
 #include <fcitx-config/enum.h>
 #include <fcitx-config/iniparser.h>
+#include <fcitx-config/option.h>
+#include <fcitx-utils/event.h>
 #include <fcitx-utils/i18n.h>
+#include <fcitx-utils/trackableobject.h>
 #include <fcitx/addonfactory.h>
 #include <fcitx/addonmanager.h>
 #include <fcitx/inputcontextproperty.h>
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/instance.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -19,26 +23,41 @@ namespace vnwin {
 
 enum class OutputMode {
     Auto = 0,
-    SurroundingText = 1,
-    FakeBackspace = 2,
+    FakeBackspace = 1,
+    SurroundingText = 2,
 };
 
 FCITX_CONFIG_ENUM_NAME_WITH_I18N(InputMethod, N_("Telex"), N_("VNI"));
-FCITX_CONFIG_ENUM_NAME_WITH_I18N(OutputMode,
-                                 N_("Auto (SurroundingText + Fallback)"),
-                                 N_("SurroundingText"),
-                                 N_("FakeBackspace"));
+FCITX_CONFIG_ENUM_NAME_WITH_I18N(
+    OutputMode,
+    N_("Smart Auto (Verified SurroundingText + FakeBackspace)"),
+    N_("Windows-style FakeBackspace (Best for Chrome/Electron/Terminals)"),
+    N_("SurroundingText Always"));
 
 FCITX_CONFIGURATION(
     VnWinConfig,
     fcitx::OptionWithAnnotation<InputMethod, InputMethodI18NAnnotation> inputMethod{
-        this, "InputMethod", _("Input Method"), InputMethod::Telex};
+        this, "InputMethod", _("Input Method (Kiểu gõ)"), InputMethod::Telex};
     fcitx::Option<bool> modernTone{
         this, "ModernTone", _("Modern Tone Placement (hoà, thuỷ)"), true};
+    fcitx::Option<bool> freeToneMarking{
+        this, "FreeToneMarking", _("Free Tone & Modifier Placement (toans / toasn)"), true};
     fcitx::Option<bool> spellCheck{
-        this, "SpellCheck", _("Vietnamese Spell Check & Auto-Restore"), true};
+        this, "SpellCheck", _("Vietnamese Spell Check (Kiểm tra chính tả)"), true};
+    fcitx::Option<bool> autoRestore{
+        this, "AutoRestore", _("Auto-Restore English Words (windows, arch, bash...)"), true};
+    fcitx::Option<bool> standaloneW{
+        this, "StandaloneW", _("Telex: Allow Standalone 'w' -> 'ư'"), true};
+    fcitx::Option<bool> bracketShortcut{
+        this, "BracketShortcut", _("Telex: Bracket Shortcuts '[' -> 'ư', ']' -> 'ơ'"), false};
     fcitx::OptionWithAnnotation<OutputMode, OutputModeI18NAnnotation> outputMode{
-        this, "OutputMode", _("Output Mode (No Preedit)"), OutputMode::Auto};
+        this, "OutputMode", _("No-Preedit Output Mode"), OutputMode::Auto};
+    fcitx::Option<int, fcitx::IntConstrain> backspaceDelayMs{
+        this,
+        "BackspaceDelayMs",
+        _("FakeBackspace Commit Delay in ms (0 = instant, 5-15 = fix slow Wayland/Electron apps)"),
+        0,
+        fcitx::IntConstrain(0, 50)};
     fcitx::Option<std::vector<std::string>> excludedApps{
         this,
         "ExcludedApps",
@@ -53,9 +72,21 @@ public:
     void setIgnoreSynthetic(bool v) { ignore_synthetic_ = v; }
     bool ignoreSynthetic() const { return ignore_synthetic_; }
 
+    void setPendingCommit(std::string text, std::unique_ptr<fcitx::EventSourceTime> timer) {
+        pending_commit_ = std::move(text);
+        pending_timer_ = std::move(timer);
+    }
+
+    bool hasPendingCommit() const { return !pending_commit_.empty(); }
+
+    void flushPendingCommit(fcitx::InputContext* ic);
+    void cancelPendingCommit();
+
 private:
     VnEngine engine_;
     bool ignore_synthetic_ = false;
+    std::string pending_commit_;
+    std::unique_ptr<fcitx::EventSourceTime> pending_timer_;
 };
 
 class VnWinEngine final : public fcitx::InputMethodEngineV2 {
@@ -82,6 +113,7 @@ private:
 
     EngineConfig makeEngineConfig() const;
     bool isExcludedApp(fcitx::InputContext* ic) const;
+    bool canSafelyUseSurroundingText(fcitx::InputContext* ic, const EditResult& res) const;
     void applyEdit(fcitx::InputContext* ic, VnWinState* state, const EditResult& res);
 };
 

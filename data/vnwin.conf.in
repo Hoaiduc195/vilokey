@@ -1,5 +1,6 @@
 [InputMethod]
 Name=VNWin (Windows-like Vietnamese)
+Name[vi]=Tiếng Việt (VNWin - Kiểu Windows)
 Icon=fcitx-vnwin
 Label=VN
 LangCode=vi
