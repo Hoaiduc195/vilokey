@@ -214,6 +214,9 @@ private:
 class VnWinFactory final : public fcitx::AddonFactory {
 public:
     fcitx::AddonInstance* create(fcitx::AddonManager* manager) override {
+        if (!manager || !manager->instance()) {
+            return nullptr;
+        }
         return new VnWinEngine(manager->instance());
     }
 };

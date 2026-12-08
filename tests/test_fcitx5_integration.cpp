@@ -13,9 +13,11 @@
 #include <fcitx/userinterfacemanager.h>
 
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #define VNWIN_REQUIRE(expr)                                                        \
@@ -192,6 +194,17 @@ private:
 } // namespace
 
 int main() {
+    // Isolate Fcitx5 StandardPath from the real user's ~/.config/fcitx5 so running ctest/makepkg
+    // neither reads nor modifies the host user's live vnwin.conf!
+    const std::filesystem::path sandbox_root =
+        std::filesystem::temp_directory_path() /
+        ("fcitx5_vnwin_it_" + std::to_string(static_cast<long>(::getpid())));
+    std::error_code fs_ec;
+    std::filesystem::remove_all(sandbox_root, fs_ec);
+    std::filesystem::create_directories(sandbox_root / "fcitx5", fs_ec);
+    ::setenv("XDG_CONFIG_HOME", sandbox_root.c_str(), 1);
+    ::setenv("FCITX_CONFIG_HOME", (sandbox_root / "fcitx5").c_str(), 1);
+
     char arg0[] = "test_fcitx5_integration";
     char arg1[] = "--disable=all";
     char* argv[] = {arg0, arg1, nullptr};
@@ -451,7 +464,7 @@ int main() {
 
     // 13. Round 26 + 29: Disk Windows ukmacro.txt File Loading + Tray Macro Toggle
     {
-        const char* macro_path = "/tmp/test_vnwin_ukmacro.txt";
+        const std::string macro_path = (sandbox_root / "test_vnwin_ukmacro.txt").string();
         {
             std::ofstream ofs(macro_path, std::ios::binary);
             ofs << "\xEF\xBB\xBF;DO NOT DELETE THIS LINE***fv=1***\r\n"
@@ -498,6 +511,30 @@ int main() {
         engine.setConfig(cfg);
     }
 
-    std::cout << "All 14 live Fcitx5 runtime integration scenarios passed!\n";
+    // 15. Round 42-44: Live Bilingual Code Context (snake_case, SCREAMING_SNAKE_CASE, Return after URL)
+    {
+        MockAppInputContext term_ic(ic_mgr, "alacritty", MockAppKind::GpuTerminal);
+        term_ic.typeAscii(
+            engine,
+            entry,
+            "// Xem https://archlinux.org\n"
+            "auto has_max = std::max(min_var, MAX_VAR); // Kieerm tra bieens\n");
+        VNWIN_REQUIRE(
+            term_ic.textUtf8() ==
+            "// Xem https://archlinux.org\n"
+            "auto has_max = std::max(min_var, MAX_VAR); // Kiểm tra biến\n");
+
+        MockAppInputContext kate_ic(ic_mgr, "kate", MockAppKind::WaylandNativeEditor);
+        kate_ic.typeAscii(
+            engine,
+            entry,
+            "let my_row_car = crate::var::load(\"test.cpp\"); // Chuaarn xacs!");
+        VNWIN_REQUIRE(
+            kate_ic.textUtf8() ==
+            "let my_row_car = crate::var::load(\"test.cpp\"); // Chuẩn xác!");
+    }
+
+    std::filesystem::remove_all(sandbox_root, fs_ec);
+    std::cout << "All 15 live Fcitx5 runtime integration scenarios passed!\n";
     return 0;
 }
