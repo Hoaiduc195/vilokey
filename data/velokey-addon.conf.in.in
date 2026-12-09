@@ -1,10 +1,10 @@
 [Addon]
-Name=VNWin
-Name[vi]=Bộ gõ Tiếng Việt VNWin (Không gạch chân)
+Name=VeloKey
+Name[vi]=Bộ gõ Tiếng Việt VeloKey (Không gạch chân)
 Comment=Windows-like (UniKey/EVKey) no-preedit Vietnamese input method
 Comment[vi]=Bộ gõ Tiếng Việt kiểu Windows (UniKey/EVKey) không gạch chân
 Type=SharedLibrary
-Library=libvnwin
+Library=libvelokey
 Category=InputMethod
 Version=@PROJECT_VERSION@
 OnDemand=True

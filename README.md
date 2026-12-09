@@ -1,188 +1,242 @@
-# fcitx5-vnwin — Bộ gõ Tiếng Việt giống hệt Windows (UniKey / EVKey) cho Arch Linux
+<div align="center">
 
-**`fcitx5-vnwin`** là addon bộ gõ tiếng Việt tốc độ cao viết bằng C++20 cho **Fcitx5** trên **Arch Linux** (cùng CachyOS, EndeavourOS, Manjaro, Garuda), được thiết kế để mang lại trải nghiệm gõ **giống hệt UniKey / EVKey trên Windows**: **không gạch chân (`no-preedit`)**, không nhảy con trỏ, không nuốt phím, tự khôi phục từ tiếng Anh khi gõ lẫn code/lệnh terminal, và dùng đúng phím tắt `Ctrl + Shift` / `Alt + Z` quen thuộc.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg">
+  <img alt="VeloKey — Windows-identical Zero-Preedit Vietnamese Input Method for Fcitx5" src="assets/banner-dark.svg" width="100%">
+</picture>
 
----
+<br>
 
-## Điểm khác biệt giúp trải nghiệm giống hệt Windows
+**Ultra-fast, zero-preedit Windows-style (UniKey / EVKey) Vietnamese Input Method for Fcitx5 on Arch Linux, Wayland & X11.**
 
-1. **Không gạch chân (`No-Preedit`) thông minh cho cả Wayland & X11:**
-   - Tự động kiểm chứng `SurroundingText` thực tế trước con trỏ (cho GTK3/4, Qt5/6, Firefox, Kate, LibreOffice).
-   - Tự động chuyển sang **`FakeBackspace` (gắn mã phím phần cứng XKB keycode `22`)** trên thanh địa chỉ Chrome/Brave Omnibox (`CapabilityFlag::Url`), bộ **JetBrains IDEs** (`CLion`, `IntelliJ`, `PyCharm`, `WebStorm`, `GoLand`, `Android Studio`), ứng dụng Electron (VS Code, Discord, Obsidian) khi bộ đệm trễ, và mọi GPU Terminal (Kitty, Alacritty, WezTerm, Foot, Konsole) — triệt tiêu hoàn toàn lỗi nhân đôi chữ (`toatoán`) hay rớt phím xóa trên Wayland.
-   - Có hàng đợi FIFO `BackspaceDelayMs` tùy chỉnh cho các ứng dụng Wayland/Electron chậm mà không bao giờ đảo thứ tự ký tự khi gõ nhanh.
-2. **Chuẩn âm vị học Tiếng Việt, Chính tả địa danh & Bỏ dấu tự do (Telex & VNI):**
-   - Hỗ trợ gõ dấu ở bất kỳ vị trí nào trong âm tiết, gõ tách dấu mũ (`tieseng` → `tiếng`, `thuese` → `thuế`), và tự động dịch chuyển dấu khi thêm nguyên âm/phụ âm cuối (`toans` / `toasn` / `tosan` → `toán`, `hoafn` → `hoàn`).
-   - Hỗ trợ đầy đủ mọi cách gõ cụm `ươ` (`thuowng`, `thuongw`, `thuwong`, `thuwowng` → `thương`; `nguowif`, `nguwoif`, `nguoiwf` → `người`; `ruouwj` → `rượu`), chính tả chuẩn `thuở`, `huơ`, `hoặc`, `khuếch đại`, **địa danh Tây Nguyên / dân tộc** (`Đắk Lắk`, `Đăk Nông`, `Pắk Bó`, `Bắc Kạn`, `Kông Chro`, `Kơ-tu`), **đơn vị tiền tệ** (`500dd` / VNI `500d9` → `500đ`, `10.000dd` → `10.000đ` nhưng giữ nguyên mã hex `0x500dd`), và tùy chọn phụ âm ngoại lai `z, f, j, w` (`zậy`, `vui zẻ`).
-   - Giữ nguyên viết tắt chat tiếng Việt thông dụng (`ko đc đâu`, `đk`, `đt`, `đh`).
-   - Hoàn tác dấu khi gõ phím lặp liên tiếp giống UniKey (`ddd` → `dd`, `aaa` → `aa`, `ass` → `as`, `ww` → `w`, `tesst` → `test`, `toansz` → `toan`) và bảo toàn chữ HOA/thường (`DDi` / `Ddi` → `Đi`).
-3. **Kiểm tra chính tả, Ngữ cảnh Lập trình sâu & Tự động khôi phục tiếng Anh (`Auto-Restore` & `CodeSmartContext`):**
-   - Đang bật tiếng Việt vẫn gõ mượt hàng trăm từ tiếng Anh, tên biến **`snake_case` / `SCREAMING_SNAKE_CASE`** (`has_max`, `min_var`, `MAX_VAR`), **CamelCase / thương hiệu** (`useState`, `isReady`, `macOS`, `WayBar`), toán tử C++/Rust **`::` và `->`** (`std::max`, `crate::var`, `this->has`, `car->move`, vẫn giữ nguyên mũi tên văn bản `Hà Nội -> Đà Nẵng`), **58 đuôi tên file** (`test.cpp`, `rust.rs`, `car.png`, `test.tar.gz`), **biến môi trường & thoát chuỗi / LaTeX** (`$VAR`, `${VAR_HAS}`, `\w+`, `\r\n`, `\textbf{Định lý}`), **dotfiles & CSS** (`.conf`, `.bashrc`, `.row`), **URL** (`www.archlinux.org`, `https://...`), và **cờ lệnh CLI `--long-flag`** (`--test-dir`, `--var=car`).
-   - Hỗ trợ **từ điển từ Tiếng Anh tùy chỉnh (`EnglishWords`)** giữ nguyên chính xác chữ HOA/thường.
-   - Tự động bỏ qua gõ dấu bên trong cặp **backtick Markdown `` `inline code` `` / ```` ```fenced``` ````** và tự khôi phục lời gọi hàm `max(a, b)`, `cos(x)`, `test()`, chỉ số mảng `var[0]`.
-   - Phím nóng **`Shift + Escape`** (tùy chỉnh được) khôi phục tức thì từ đang gõ về nguyên gốc tiếng Anh (vd: `rút` → `rust`, `bể` → `beer`) mà không ảnh hưởng phím `Escape` của Vim/Neovim.
-   - Tự phát hiện khi người dùng **click chuột nhảy con trỏ** sang dòng khác để không bao giờ xóa nhầm chữ tại vị trí mới.
-4. **Giao diện Khay hệ thống Đỏ/Xanh, Nhập Gõ tắt Windows `ukmacro.txt` & Tối ưu cho Game thủ:**
-   - **Icon khay hệ thống `VN` Đỏ / `EN` Xanh & Menu chuột phải kiểu UniKey:** Tự đổi huy hiệu **`VN` đỏ** / **`EN` xanh** theo từng cửa sổ, kèm menu chuột phải bật/tắt nhanh VN/EN cho cửa sổ hiện tại, đổi nóng Telex/VNI, đặt dấu mới/cũ, Auto-Restore và Gõ tắt; hỗ trợ `DefaultEnglishApps` để Terminal/IDE mặc định mở ở `EN` nhưng vẫn bấm bật sang `VN` được ngay.
-   - **Bảng Gõ Tắt tương thích trực tiếp file `ukmacro.txt` của UniKey / EVKey Windows:** Tự động đồng bộ chữ thường / Viết Hoa Đầu Từ / IN HOA TOÀN BỘ (`ko` → `không`, `Ko` → `Không`, `KO` → `KHÔNG`; `vn` → `Việt Nam`, `VN` → `VIỆT NAM`), nhập trực tiếp bằng `vnwin-ctl macro import ukmacro.txt`.
-   - **Gõ tắt tốc ký tùy chọn:** `Quick Telex` (`cc, gg, kk, nn, pp, qq, tt, uu`), phụ âm đầu (`f→ph, j→gi, w→qu`, hỗ trợ cả IN HOA `FAIR` → `PHẢI`), phụ âm cuối (`g→ng, h→nh, k→c`).
-   - **Bảo vệ phím `WASD` khi chơi Game (`BypassWineAndGames`):** Tự động bỏ qua tiếng Việt trong game Steam Proton (`steam_app_*`), Wine (`*.exe`), `gamescope`, `cs2`, `dota2`, `minecraft` (có thể bật/tắt hoặc dùng ký tự đại diện `*` trong `ExcludedApps`).
-5. **Phím tắt chuẩn Windows (`Ctrl + Shift` & `Alt + Z`):**
-   - Giải phóng hoàn toàn **`Ctrl + Space`** cho tính năng gợi ý code (Autocomplete / IntelliSense) trong VS Code, Neovim, JetBrains IDEs.
+Zero underlined preedit · **3.34M keys/sec** `constexpr` O(1) LUT · Bilingual Code-Smart Auto-Restore · Chrome Omnibox, Electron, JetBrains & GPU Terminal safe · Native Windows `ukmacro.txt` import · Steam/Proton `WASD` game guard
+
+[![CI](https://github.com/Hoaiduc195/fcitx5-velokey/actions/workflows/ci.yml/badge.svg)](https://github.com/Hoaiduc195/fcitx5-velokey/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/version-v0.3.0-e11d48.svg)](CHANGELOG.md)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg?logo=cplusplus&logoColor=white)](CMakeLists.txt)
+[![Arch Linux](https://img.shields.io/badge/Arch%20Linux-Wayland%20%26%20X11-1793D1.svg?logo=archlinux&logoColor=white)](install-arch.sh)
+[![Fcitx5](https://img.shields.io/badge/Fcitx5-5.0%2B-2563eb.svg)](src/velokey.h)
+[![Throughput](https://img.shields.io/badge/throughput-3.34M%20keys%2Fs-f59e0b.svg)](tests/test_benchmark.cpp)
+[![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
+
+**English** · **[Tiếng Việt (`README.vi.md`)](README.vi.md)**
+
+[Quickstart](#quickstart) · [Why VeloKey?](#why-velokey) · [Architecture](#how-zero-preedit-works) · [Bilingual Code-Smart Engine](#bilingual-code-smart-engine) · [Desktop & Waybar](#desktop--waybar-integration) · [CLI Power Tools](#cli-power-tools) · [Configuration](#configuration-reference) · [Verification](#verification--benchmarks)
+
+</div>
 
 ---
 
-## Cài đặt trọn gói bằng 1 lệnh trên Arch Linux
+## Why `VeloKey`?
 
-Mở terminal trong thư mục `fcitx5-vnwin` (lưu ý **không** thêm `sudo` ở đầu lệnh, script sẽ tự hỏi mật khẩu khi cài gói hệ thống):
+On Windows, **UniKey** and **EVKey** feel invisible: characters appear directly in the application with **no underlined composition buffer (`no-preedit`)**, no cursor jumps, no swallowed spacebars in IDEs, and effortless English auto-restoration.
+
+On Linux, traditional preedit-based IMEs break terminal autocomplete, flicker in Electron/VS Code, or duplicate characters (`toatoán`) in browser URL bars; meanwhile X11 `XTest` tools break on modern **Wayland** compositors (KDE Plasma 6, Hyprland, GNOME, Sway). **VeloKey (`fcitx5-velokey`)** solves both at the Fcitx5 engine level:
+
+| Capability | Preedit IMEs (`unikey` / `bamboo` preedit) | X11-Only `XTest` Tools | **`VeloKey` (`fcitx5-velokey`)** |
+| :--- | :---: | :---: | :---: |
+| **Zero underlined preedit (`no-preedit`)** | No (underlined buffer) | Yes | **Yes (100% zero-preedit)** |
+| **Native Wayland & X11 compatibility** | Yes | Broken on Wayland | **Yes (Hybrid Wayland + X11)** |
+| **Chrome/Brave Omnibox & Electron (`VS Code`, `Discord`)** | Duplicates / cursor jump | Partial | **Auto-verified `FakeBackspace` (XKB `22`)** |
+| **JetBrains JBR IDEs (`CLion`, `IntelliJ`, `PyCharm`)** | Async delete race | XWayland only | **Built-in JBR quirk routing** |
+| **GPU Terminals (`Kitty`, `Alacritty`, `WezTerm`, `Foot`)** | Breaks TUI / readline | X11 only | **Hardware-keycode `FakeBackspace`** |
+| **Bilingual code guards (`snake_case`, `::`, `->`, `$VAR`, `.cpp`)** | Manual mode switch | Basic spellcheck | **Deep Code-Smart Context (58 file exts)** |
+| **Windows `Ctrl+Shift` / `Alt+Z` (keeps `Ctrl+Space` for IDEs)** | Manual setup | Manual setup | **Configured out-of-the-box** |
+| **Direct Windows UniKey `ukmacro.txt` import (BOM + CRLF)** | Incompatible format | No | **`velokey-ctl macro import`** |
+| **Steam / Proton / Wine / Gamescope `WASD` protection** | Manual per-app | No | **Automatic (`BypassWineAndGames`)** |
+| **Core throughput (`constexpr` O(1) vowel decode LUT)** | ~0.3–1.2M keys/s | ~0.5M keys/s | **3.34M keys/s (`~299 ns/key`)** |
+
+---
+
+## Quickstart
+
+### 1-Command Install on Arch Linux (CachyOS, EndeavourOS, Manjaro, Garuda)
+
+Clone the repository and run `./install-arch.sh` as your **normal user** (do **not** prefix with `sudo`; `makepkg` prompts for `sudo` only when installing packages):
 
 ```bash
+git clone https://github.com/Hoaiduc195/fcitx5-velokey.git
+cd fcitx5-velokey
 ./install-arch.sh
 ```
 
-Script `./install-arch.sh` sẽ tự động thực hiện toàn bộ quy trình:
-1. Cài đặt `fcitx5`, `fcitx5-configtool`, `fcitx5-gtk`, `fcitx5-qt`, `cmake`, `extra-cmake-modules`, `base-devel`.
-2. Đóng gói chuẩn Arch Linux bằng `makepkg`, chạy toàn bộ bộ kiểm thử tự động và cài gói `fcitx5-vnwin` qua `pacman`.
-3. Kích hoạt cặp bộ gõ **English (US)** + **Tiếng Việt (VNWin)** cùng phím tắt **`Ctrl + Shift`** và **`Alt + Z`**.
-4. Thiết lập biến môi trường chuẩn cho Wayland / X11, Kitty terminal, và cờ Wayland IME cho Electron / VS Code / Chrome / Brave.
-5. Chạy công cụ tự chẩn đoán `vnwin-doctor`.
+`./install-arch.sh` automates the entire Windows-like setup:
+1. Installs `fcitx5`, `fcitx5-configtool`, `fcitx5-gtk`, `fcitx5-qt`, `cmake`, `extra-cmake-modules`, and `base-devel`.
+2. Builds `fcitx5-velokey`, runs all **9 automated test suites**, and installs the native Arch package via `makepkg` + `pacman`.
+3. Configures **English (US)** + **Vietnamese (VeloKey)** with **`Ctrl + Shift`** and **`Alt + Z`** hotkeys (leaving **`Ctrl + Space`** free for IDE IntelliSense).
+4. Writes clean Wayland/X11 session environment rules and Electron/Chromium Wayland IME flags.
+5. Runs `velokey-doctor` to verify every component.
 
-> **Sau khi cài lần đầu:** Hãy **Đăng xuất và Đăng nhập lại (Log out / Log in)** để biến môi trường có hiệu lực trên toàn bộ ứng dụng.
-
-### Các tùy chọn cài đặt / cấu hình nhanh
+> [!IMPORTANT]
+> **Log out and log back in once** after your first install so session environment variables take effect across all applications. On **KDE Plasma 6 (Wayland)**, select **System Settings → Keyboard → Virtual Keyboard → Fcitx 5**.
 
 ```bash
-# Cài đặt với kiểu gõ VNI thay vì Telex:
-./install-arch.sh --method vni
+# Optional installer flags:
+./install-arch.sh --method vni             # Default to VNI instead of Telex
+./install-arch.sh --classic-tone           # Classic tone placement (hòa, thủy) instead of Modern (hoà, thuỷ)
+./scripts/setup-arch.sh --hotkey alt-z     # Customize toggle shortcut (windows | ctrl-shift | alt-z | ctrl-space)
+./install-arch.sh --uninstall              # Cleanly remove fcitx5-velokey via pacman
+```
 
-# Dùng quy tắc đặt dấu kiểu cũ (hòa, thủy) thay vì kiểu mới (hoà, thuỷ):
-./install-arch.sh --classic-tone
+### Build from Source on Any Linux Distro (Fedora, Ubuntu/Debian, openSUSE, NixOS)
 
-# Chọn riêng 1 kiểu phím tắt chuyển Anh/Việt (windows | ctrl-shift | alt-z | ctrl-space):
-./scripts/setup-arch.sh --hotkey ctrl-shift
-
-# Gỡ cài đặt sạch sẽ khỏi hệ thống Arch Linux:
-./install-arch.sh --uninstall
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build -j"$(nproc)"
+ctest --test-dir build --output-on-failure
+sudo cmake --install build
 ```
 
 ---
 
-## Hướng dẫn tối ưu theo từng Môi trường Desktop / WM trên Arch
+## How Zero-Preedit Works
 
-### 1. KDE Plasma 6 (Wayland)
-- Mở **System Settings** → **Keyboard** → **Virtual Keyboard** → chọn **Fcitx 5** → nhấn **Apply**.
-- Không cần thêm `fcitx5 -d` vào Autostart khi đã bật qua KWin Virtual Keyboard.
+Instead of holding an underlined preedit buffer, **VeloKey** commits valid NFC UTF-8 on every keystroke and computes the minimal Longest-Common-Prefix (`LCP`) delta (`EditResult{delete_count, deleted_text, commit_text}`). At commit time, `VeloKeyEngine` dynamically picks the safest atomic replacement path for the focused application:
 
-### 2. Hyprland + Waybar
-- `setup-arch.sh` tự động thêm `exec-once = fcitx5 -d` vào `~/.config/hypr/hyprland.conf` nếu file đã tồn tại.
-- Tích hợp huy hiệu **`VN` Đỏ / `EN` Xanh** cập nhật tức thì qua tín hiệu `RTMIN+8` lên thanh **Waybar** (mẫu sẵn tại `/usr/share/doc/fcitx5-vnwin/waybar-vnwin.jsonc` và `/usr/share/doc/fcitx5-vnwin/waybar-vnwin.css`):
+```mermaid
+flowchart LR
+    K["Keystroke"] --> G{"Game / Password /<br/>EN Sub-Mode?"}
+    G -- "Yes" --> P["Raw Passthrough<br/>(0 overhead)"]
+    G -- "No" --> E["VnEngine C++20 Core<br/>constexpr O(1) LUT (299 ns)"]
+    E --> D{"Suffix Check:<br/>SurroundingText Valid &<br/>Matches deleted_text?"}
+    D -- "Verified Native<br/>(GTK4 / Qt6 / Firefox)" --> S["Atomic deleteSurroundingText<br/>+ commitString"]
+    D -- "Omnibox / JetBrains /<br/>Stale Electron / Terminal" --> F["XKB Keycode 22 FakeBackspace<br/>+ Optional FIFO Timer + commitString"]
+```
+
+- **Unannounced Mouse-Click Guard**: If you click the mouse onto another line mid-word in an editor, VeloKey detects that `SurroundingText` no longer ends with the tracked word and resets automatically — never deleting characters at your new cursor position.
+- **Bounded O(1) Memory**: Active word tracking is capped at 64 Unicode codepoints (`overflow_passthrough_`), guaranteeing flat memory and latency even when pasting megabyte JWTs or holding down keys.
+
+---
+
+## Bilingual Code-Smart Engine
+
+Stay in **Vietnamese (`VN`) mode all day** while writing C++, Rust, Python, TypeScript, Shell, LaTeX, Markdown, and Vietnamese prose side by side:
+
+| Context | Raw Keystrokes (in `VN` Telex Mode) | Committed Output |
+| :--- | :--- | :--- |
+| **Free-order & split-circumflex Vietnamese** | `Chaof Arch! Gox tieseng Vieetj vaf thuese` | `Chào Arch! Gõ tiếng Việt và thuế` |
+| **Central Highlands & ethnic orthography** | `DDawks Lawks, DDawk Noong, Bawcs Kanj, Koong Chro` | `Đắk Lắk, Đăk Nông, Bắc Kạn, Kông Chro` |
+| **Currency (`đ`) vs Hex / Git hashes** | `gias 15.000dd (hex 0x500dd, commit 500dd1f)` | `giá 15.000đ (hex 0x500dd, commit 500dd1f)` |
+| **`snake_case` & `SCREAMING_SNAKE_CASE`** | `auto has_max = min_var + MAX_VAR;` | `auto has_max = min_var + MAX_VAR;` |
+| **`CamelCase`, C++/Rust `::` & `->`** | `useState(); std::max(a, b); this->has(car->move)` | `useState(); std::max(a, b); this->has(car->move)` |
+| **58 code/archive/media file extensions** | `vim test.cpp rust.rs config.conf test.tar.gz` | `vim test.cpp rust.rs config.conf test.tar.gz` |
+| **Shell `$VAR`, CLI `--flags`, Unix paths** | `echo $VAR_HAS --test-dir ~/.config/velokey.conf` | `echo $VAR_HAS --test-dir ~/.config/velokey.conf` |
+| **Regex escapes, LaTeX & CSS selectors** | `\w+\r\n \textbf{DDinhj lys} .row .car` | `\w+\r\n \textbf{Định lý} .row .car` |
+| **Markdown `` `inline` `` & ```` ```fenced``` ```` code** | ``Chayj `sudo pacman -S fcitx5` ngay`` | ``Chạy `sudo pacman -S fcitx5` ngay`` |
+| **Instant word restore (`Shift+Escape`)** | Type `rust` (`rút`) → press `Shift+Escape` | `rust` *(and locks ASCII for remainder of word)* |
+
+---
+
+## Windows UniKey / EVKey UX Parity
+
+- **Crimson `VN` / Royal-Blue `EN` Tray Badges & Right-Click Menu**: Right-click the tray icon to toggle per-window `VN`/`EN` bypass, switch `Telex` ↔ `VNI`, toggle Modern/Classic tone placement, Auto-Restore, or Macros with one click.
+- **Per-Window `DefaultEnglishApps`**: Configure apps like `kitty` or `nvim` to start in `EN` sub-mode (blue badge) by default while still toggling to `VN` (crimson badge) whenever needed.
+- **Smart-Case Windows `ukmacro.txt` Macros**: Automatically matches casing (`ko` → `không`, `Ko` → `Không`, `KO` → `KHÔNG`; `vn` → `Việt Nam`, `VN` → `VIỆT NAM`) and loads Windows UniKey macro files directly (UTF-8 BOM + CRLF supported).
+- **Steam / Proton / Wine `WASD` Protection**: Automatically bypasses `steam_app_*`, `*.exe`, `gamescope`, `cs2`, `dota2`, and `minecraft` (with wildcard `*` support in `ExcludedApps`).
+
+---
+
+## Desktop & Waybar Integration
+
+### KDE Plasma 6 (Wayland)
+Open **System Settings → Keyboard → Virtual Keyboard → Fcitx 5 → Apply**. (Do not add `fcitx5 -d` to autostart when launched by KWin.)
+
+### Hyprland / Sway + Waybar Red/Blue Pill Badge
+VeloKey ships ready-to-use Waybar module and stylesheet templates in `/usr/share/doc/fcitx5-velokey/` with instant `SIGRTMIN+8` refresh (zero polling lag):
 
 ```jsonc
-// Trong ~/.config/waybar/config.jsonc:
-"custom/vnwin": {
-    "exec": "vnwin-ctl waybar",
+// ~/.config/waybar/config.jsonc
+"custom/velokey": {
+    "exec": "velokey-ctl waybar",
     "return-type": "json",
     "interval": 2,
     "signal": 8,
-    "on-click": "vnwin-ctl toggle",
-    "on-click-right": "vnwin-ctl method toggle",
+    "on-click": "velokey-ctl toggle",
+    "on-click-right": "velokey-ctl method toggle",
     "on-click-middle": "fcitx5-configtool"
 }
 ```
 
 ```css
-/* Trong ~/.config/waybar/style.css: */
-@import "/usr/share/doc/fcitx5-vnwin/waybar-vnwin.css";
+/* ~/.config/waybar/style.css */
+@import "/usr/share/doc/fcitx5-velokey/waybar-velokey.css";
 ```
 
-### 3. GNOME (Wayland & X11)
-- Fcitx5 tự khởi động qua XDG Autostart. Để hiển thị biểu tượng `VN` trên thanh Top Bar của GNOME, hãy cài extension **Input Method Panel** (`gnome-shell-extension-kimpanel-git` trên AUR hoặc từ GNOME Extensions).
-
-### 4. Sway / i3 / XFCE / X11
-- Trên Sway / i3, thêm dòng sau vào config nếu chưa có:
-  ```text
-  exec --no-startup-id fcitx5 -d
-  ```
+### GNOME (Wayland & X11)
+Fcitx5 autostarts via XDG Autostart. Install the **Input Method Panel** GNOME Shell extension (`gnome-shell-extension-kimpanel-git`) to display the crimson `VN` / blue `EN` badge and quick-toggle menu on the GNOME Top Bar.
 
 ---
 
-## Tùy chỉnh giao diện đồ họa (`fcitx5-configtool`)
+## CLI Power Tools
 
-Mở `fcitx5-configtool` → bấm biểu tượng bánh răng cạnh **Tiếng Việt (VNWin - Kiểu Windows)**:
+Three zero-dependency CLI tools are installed to `/usr/bin`:
 
-| Tùy chọn | Mặc định | Mô tả |
+```bash
+velokey-ctl status                        # Print active state: VN, EN, or OFF
+velokey-ctl toggle                        # Toggle between Vietnamese (velokey) and English (keyboard-us)
+velokey-ctl vn | en                       # Explicitly switch to Vietnamese or English
+velokey-ctl method [telex|vni|toggle]     # Hot-switch typing method between Telex and VNI
+velokey-ctl macro import ukmacro.txt      # Import a Windows UniKey / EVKey macro file (UTF-8 BOM + CRLF)
+velokey-ctl macro add btw "by the way"    # Add a Smart-Case macro and enable macro expansion
+velokey-ctl macro list | remove <key>     # List or delete user macros in ~/.config/fcitx5/velokey-macros.txt
+velokey-ctl backup velokey-cfg.tar.gz     # Backup Fcitx5 + VeloKey configuration & macros
+velokey-ctl restore velokey-cfg.tar.gz    # Restore configuration & macros from archive
+velokey-ctl sim "Chaof Arch Linux!"       # Simulate keystrokes through VnEngine -> "Chào Arch Linux!"
+velokey-ctl waybar                        # Emit JSON status for Waybar / Polybar
+
+velokey-doctor                            # Deep self-diagnostics: addon, icons, KDE/Hyprland/Electron, macros & vi fonts
+```
+
+---
+
+## Configuration Reference
+
+Configure graphically via **`fcitx5-configtool`** (gear icon next to **VeloKey**) or edit `~/.config/fcitx5/conf/velokey.conf`:
+
+| Option | Default | Description |
 | :--- | :---: | :--- |
-| **Input Method** | `Telex` | Chọn kiểu gõ `Telex` hoặc `VNI`. |
-| **Modern Tone Placement** | `Bật` | `Bật`: `hoà, thuỷ`; `Tắt`: `hòa, thủy`. |
-| **Free Tone & Modifier Placement** | `Bật` | Cho phép bỏ dấu tự do ở cuối từ (`toans`, `ddienej`). |
-| **Vietnamese Spell Check** | `Bật` | Kiểm tra cấu trúc âm vị & chính tả tiếng Việt chuẩn (kể cả địa danh Tây Nguyên `Đắk Lắk`, `Bắc Kạn`). |
-| **Allow z, f, j, w as Initial Consonants** | `Tắt` | Cho phép gõ tiếng Việt tuổi teen / phương ngữ có phụ âm đầu `z, f, j, w` (`zậy`, `vui zẻ`). |
-| **Auto-Restore English Words** | `Bật` | Tự động khôi phục từ tiếng Anh về nguyên gốc ASCII. |
-| **Custom English Words** | *(trống)* | Danh sách từ tiếng Anh/thuật ngữ luôn khôi phục về ASCII và bảo toàn HOA/thường. |
-| **Smart Code Context** | `Bật` | Bỏ qua dấu trong `` `code` ``, bảo vệ `snake_case`, `::`, `->`, `$VAR`, `\cmd`, `.conf`, 58 đuôi file & `func(`. |
-| **Telex: Allow Standalone 'w' -> 'ư'** | `Bật` | Tắt nếu bạn muốn kiểu *Simple Telex* (gõ `w` đầu từ giữ nguyên `w`, chỉ `uw` → `ư`). |
-| **Telex: Bracket Shortcuts '[' -> 'ư', ']' -> 'ơ'** | `Tắt` | Mặc định tắt để không ảnh hưởng khi gõ mảng/code `[0]`. |
-| **Quick Telex / Quick Consonants** | `Tắt` | Gõ tắt `cc→ch, kk→kh, nn→ng...`, đầu từ `f→ph, j→gi, w→qu`, cuối từ `g→ng, h→nh, k→c`. |
-| **Enable Text Expansion Macros** | `Tắt` | Bảng gõ tắt thông minh tự đồng bộ chữ HOA/thường (`vn=Việt Nam`, `ko=không`...). |
-| **UniKey/EVKey Macro File Path** | `~/.config/fcitx5/vnwin-macros.txt` | Nạp trực tiếp file bảng gõ tắt chuẩn Windows UniKey `ukmacro.txt`. |
-| **Instant Word-Restore Hotkey** | `Shift+Escape` | Khôi phục tức thì từ đang gõ về tiếng Anh (`rút` → `rust`, `bể` → `beer`). |
-| **Per-Window VN/EN Sub-Mode Toggle Hotkey** | *(trống)* | Phím tắt tùy chọn bật/tắt chế độ tạm tiếng Anh riêng cho từng cửa sổ. |
-| **Start in English Sub-Mode for Apps** | *(trống)* | Danh sách app mở mặc định ở chế độ `EN` nhưng vẫn đổi sang `VN` được (vd: `kitty`, `nvim`). |
-| **No-Preedit Output Mode** | `Smart Auto` | `Smart Auto` (khuyên dùng), `FakeBackspace`, hoặc `SurroundingText`. |
-| **FakeBackspace Commit Delay (ms)** | `0` | Đặt `5`–`12` ms nếu gặp app Wayland/Electron xử lý phím xóa chậm hơn commit chữ. |
-| **Auto-Bypass Steam/Proton, Wine & Games** | `Bật` | Bảo vệ phím di chuyển `WASD` trong Steam Proton (`steam_app_*`), Wine (`*.exe`), `gamescope`. |
-| **Excluded Applications** | *(trống)* | Danh sách tên tiến trình (hỗ trợ cả wildcard `*`, vd: `*remmina*`, `blender`) tự tắt tiếng Việt. |
+| `InputMethod` | `Telex` | `Telex` or `VNI` (including Numpad `KP_0..KP_9` support). |
+| `ModernTone` | `True` | `True`: `hoà, thuỷ`; `False`: `hòa, thủy`. |
+| `FreeToneMarking` | `True` | Place tone/modifier keys anywhere in the syllable (`toans` / `toasn` → `toán`). |
+| `SpellCheck` | `True` | Vietnamese phonotactic & orthographic validation (including `Đắk Lắk`, `Bắc Kạn`). |
+| `AllowForeignConsonants` | `False` | Allow `z, f, j, w` as Vietnamese initial consonants (`zậy`, `vui zẻ`). |
+| `AutoRestore` | `True` | Auto-restore non-Vietnamese words to raw ASCII keystrokes. |
+| `EnglishWords` | `{}` | Custom case-preserving English dictionary that always restores to raw ASCII. |
+| `CodeSmartContext` | `True` | Bypass `` `code` `` spans and protect `snake_case`, `::`, `->`, `$VAR`, `\cmd`, `.conf`, 58 file exts & `func(`. |
+| `StandaloneW` | `True` | Telex standalone `w` → `ư` (disable for *Simple Telex* where leading `w` stays `w`). |
+| `BracketShortcut` | `False` | Optional `[` → `ư`, `]` → `ơ` shortcuts (off by default to protect array indexing `[0]`). |
+| `QuickTelex` / `Quick*Consonant` | `False` | Optional `cc→ch, kk→kh, nn→ng...`, start `f→ph, j→gi, w→qu` (incl. `FAIR→PHẢI`), end `g→ng, h→nh, k→c`. |
+| `EnableMacro` / `MacroFilePath` | `False` | Smart-Case macros from GUI list and `~/.config/fcitx5/velokey-macros.txt`. |
+| `RestoreWordKeys` | `Shift+Escape` | Instant hotkey to restore the active word back to raw ASCII (`rút` → `rust`). |
+| `DefaultEnglishApps` | `{}` | Apps that open in `EN` sub-mode by default (`kitty`, `nvim`) while still toggleable to `VN`. |
+| `OutputMode` | `Auto` | `Auto` (recommended), `FakeBackspace`, or `SurroundingText`. |
+| `BackspaceDelayMs` | `0` | Optional `5–15` ms FIFO commit timer for slow Wayland/Electron surfaces. |
+| `BypassWineAndGames` / `ExcludedApps` | `True` | Auto-bypass Steam/Proton, Wine `.exe`, Gamescope, and custom wildcard (`*`) app patterns. |
 
 ---
 
-## Công cụ dòng lệnh đi kèm (`vnwin-ctl`, `vnwin-sim` & `vnwin-doctor`)
+## Verification & Benchmarks
 
-Sau khi cài đặt, các công cụ sau luôn sẵn sàng trong `/usr/bin`:
+Every release passes **9 automated CTest suites** under GCC `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Werror`, **`AddressSanitizer`**, **`UndefinedBehaviorSanitizer`**, and **`ThreadSanitizer`**:
 
-```bash
-vnwin-ctl status                        # In trạng thái hiện tại: VN, EN, hoặc OFF
-vnwin-ctl toggle                        # Chuyển nhanh giữa Tiếng Việt (vnwin) và Tiếng Anh (keyboard-us)
-vnwin-ctl vn | en                       # Chuyển sang Tiếng Việt hoặc Tiếng Anh
-vnwin-ctl method toggle                 # Đổi nóng kiểu gõ giữa Telex và VNI (hoặc: telex | vni | status)
-vnwin-ctl macro list                    # Xem danh sách gõ tắt trong ~/.config/fcitx5/vnwin-macros.txt
-vnwin-ctl macro add btw "by the way"    # Thêm mục gõ tắt Smart-Case và tự bật EnableMacro
-vnwin-ctl macro remove btw              # Xóa một từ khóa gõ tắt
-vnwin-ctl macro import ukmacro.txt      # Nhập trực tiếp file gõ tắt UniKey / EVKey từ Windows
-vnwin-ctl macro enable | disable        # Bật / tắt nhanh tính năng gõ tắt
-vnwin-ctl backup vnwin-cfg.tar.gz       # Sao lưu toàn bộ cấu hình & bảng gõ tắt Fcitx5 + VNWin
-vnwin-ctl restore vnwin-cfg.tar.gz      # Khôi phục cấu hình & bảng gõ tắt từ bản sao lưu
-vnwin-ctl sim "Chaof Arch!"             # Mô phỏng kết quả gõ trực tiếp trên terminal ("Chào Arch!")
-vnwin-ctl waybar                        # Xuất JSON cho Waybar / Polybar (hiển thị cả kiểu gõ Telex/VNI)
-vnwin-ctl restart                       # Khởi động lại tiến trình fcitx5
-
-vnwin-doctor                            # Chẩn đoán toàn diện: gói cài, icon, KDE/Hyprland/Electron, cú pháp macro & font tiếng Việt
-```
+| Suite | Scope & Guarantees |
+| :--- | :--- |
+| `test_vn_engine` | 422 unit assertions (Telex/VNI, tones, `ươ`, abbreviations, Backspace) + **400,000 fuzz keystrokes**. |
+| `test_vn_syllables_exhaustive` | Exhaustive simulation of **55,518 valid Vietnamese syllable typings** across Telex Modern, Telex Classic & VNI. |
+| `test_rounds_audit` | 237 regression scenarios across 45 engineering rounds + **1,000,000 multi-config fuzz keystrokes**. |
+| `test_invariants` | Exhaustive **1,112,064 RFC 3629 Unicode scalar round-trips**, Telex ↔ VNI equivalence, and **2,000,000 differential screen-buffer operations** (`0` suffix mismatches). |
+| `test_bilingual_corpus` | Full-paragraph bilingual prose & code across **6 domains** (Arch guide, C++/Rust/Regex, 63-province geography, e-commerce/`đ`, LaTeX/Markdown, Discord + macros). |
+| `test_fcitx5_integration` | **15 live `fcitx::Instance` runtime scenarios** (GTK/Qt Wayland, Kitty/Alacritty, Chrome Omnibox, JetBrains CLion, VS Code/Discord, mouse-jump guard, tray actions, `ukmacro.txt`, Steam/Wine `WASD` guard). |
+| `test_cli_tools` | **42 end-to-end CLI checks** for `velokey-sim`, `velokey-ctl` (macros, BOM+CRLF import, Waybar JSON, backup/restore) & `velokey-doctor`. |
+| `test_thread_safety` | **5,382,000 concurrent keystrokes across 8 threads** verified race-free under `ThreadSanitizer`. |
+| `test_benchmark` | **3.34 million keys/sec** (`~299 ns/key` across > 1,065,000 mixed bilingual keystrokes). |
 
 ---
 
-## Tự biên dịch & chạy bộ Kiểm thử (Testing)
+## Contributing, Security & License
 
-Dự án đi kèm **9 tầng kiểm thử tự động nghiêm ngặt** (đã kiểm chứng trên container Arch Linux thực tế với GCC 16 `-Wpedantic -Wshadow -Wconversion -Werror`, `AddressSanitizer`, `UndefinedBehaviorSanitizer` và `ThreadSanitizer`):
-1. **`test_vn_engine`**: Hơn 422 kịch bản từ vựng Tiếng Việt, Tiếng Anh, câu hỗn hợp, viết tắt, xóa sửa Backspace và **400.000 tổ hợp phím ngẫu nhiên (Fuzzing)**.
-2. **`test_vn_syllables_exhaustive`**: Mô phỏng vét cạn **55.518 cách gõ âm tiết Tiếng Việt** hợp lệ qua Telex (kiểu mới & kiểu cũ dịch chuyển dấu động) và VNI.
-3. **`test_rounds_audit`**: Kiểm thử chuyên sâu **237 kịch bản thực chiến** (địa danh Tây Nguyên, tách dấu mũ, tiền tệ `500đ`, `$VAR`, `\latex`, `.dotfiles`, `::`, `->`, 58 đuôi file, `ukmacro.txt`, UTF-8 RFC 3629, giới hạn bộ nhớ O(1)) cùng **1.000.000 phím fuzzing đa cấu hình**.
-4. **`test_invariants`**: Kiểm chứng bất biến đại số & đối chiếu màn hình: **1.112.064 giá trị Unicode RFC 3629**, tương đương chính tắc Telex ↔ VNI, và **2.000.000 thao tác ngẫu nhiên liên hoàn** đối chiếu hậu tố màn hình (`0` sai lệch).
-5. **`test_bilingual_corpus`**: Kiểm thử văn bản dài song ngữ Việt–Anh qua **6 lĩnh vực thực tế** (hướng dẫn Arch/Wayland, code C++/Rust/Regex có chú thích & `snake_case`, địa lý 63 tỉnh thành, thương mại điện tử & tiền tệ `đ`, tài liệu LaTeX/Markdown, và chat Discord kèm Macro Smart-Case).
-6. **`test_fcitx5_integration`**: Kiểm thử trực tiếp runtime `fcitx::Instance` + `VnWinEngine` qua **15 kịch bản** (GTK/Qt Wayland, Kitty/Alacritty Terminal, Chrome Omnibox, JetBrains CLion/IntelliJ, Discord/VS Code Electron, click chuột nhảy con trỏ, menu khay hệ thống & icon `VN` đỏ / `EN` xanh, `DefaultEnglishApps`, nạp file `ukmacro.txt`, `Shift+Escape`, bảo vệ `WASD` Steam Proton/Wine).
-7. **`test_cli_tools`**: **42 bài kiểm thử tích hợp dòng lệnh** cho `vnwin-sim`, `vnwin-ctl` (Telex/VNI, Waybar JSON, quản lý/nhập Macro Windows BOM+CRLF, sao lưu/khôi phục) và `vnwin-doctor`.
-8. **`test_thread_safety`**: Kiểm thử chịu tải đa luồng **5.382.000 phím bấm đồng thời trên 8 luồng (`std::thread`)** không tranh chấp dữ liệu.
-9. **`test_benchmark`**: Bảng tra cứu `constexpr` O(1) đạt tốc độ **3,34 triệu phím/giây** (~`0,30 µs/phím` trên hơn 1.065.000 phím bấm).
-
-```bash
-# Chạy đầy đủ với CMake & CTest (yêu cầu Fcitx5Core):
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON
-cmake --build build -j"$(nproc)"
-ctest --test-dir build --output-on-failure
-
-# Hoặc chạy riêng bộ kiểm thử lõi ngôn ngữ độc lập (không cần cài Fcitx5):
-g++ -std=c++20 -O2 -Wall -Wextra -Isrc src/vn_engine.cpp tests/test_vn_engine.cpp -o build/test_vn_engine
-./build/test_vn_engine
-```
-
-## Giấy phép
-
-Phát hành theo giấy phép [MIT License](LICENSE).
+- **Contributing**: Contributions, bug reports, and edge-case corpus additions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for architecture notes and the local check command.
+- **Security**: Zero network access, zero keystroke logging, automatic `CapabilityFlag::Password` bypass, and bounded 64-codepoint buffers. See [SECURITY.md](SECURITY.md).
+- **Changelog**: See [CHANGELOG.md](CHANGELOG.md).
+- **License**: Released under the [MIT License](LICENSE).

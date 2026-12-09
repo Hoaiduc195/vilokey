@@ -7,9 +7,9 @@
 #include <string>
 #include <vector>
 
-using namespace vnwin;
+using namespace velokey;
 
-#define VNWIN_REQUIRE(expr)                                                  \
+#define VELOKEY_REQUIRE(expr)                                                  \
     do {                                                                     \
         if (!(expr)) {                                                       \
             std::cerr << "REQUIRE FAILED at " << __FILE__ << ":" << __LINE__ \
@@ -36,8 +36,8 @@ std::string simulate(VnEngine& engine, const std::string& keys) {
         if (!res.handled) {
             screen.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
         } else {
-            VNWIN_REQUIRE(res.delete_count <= screen.size());
-            VNWIN_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
+            VELOKEY_REQUIRE(res.delete_count <= screen.size());
+            VELOKEY_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
             screen.resize(screen.size() - res.delete_count);
             screen.append(utf8ToUtf32(res.commit_text));
         }
@@ -145,13 +145,13 @@ void runRound2LiteratureUrlsPathsAndMarkdown() {
     check(telex, "/var/log/pacman.log /etc/conf.d/fcitx5 ./conf/var",
           "/var/log/pacman.log /etc/conf.d/fcitx5 ./conf/var", "r2-unix-paths");
     check(telex, "~/.config/hypr/hyprland.conf", "~/.config/hypr/hyprland.conf", "r2-hypr-conf");
-    check(telex, "~/.config/fcitx5/conf/vnwin.conf", "~/.config/fcitx5/conf/vnwin.conf", "r2-vnwin-conf");
+    check(telex, "~/.config/fcitx5/conf/velokey.conf", "~/.config/fcitx5/conf/velokey.conf", "r2-velokey-conf");
     check(telex, "makepkg.conf resolv.conf xorg.conf", "makepkg.conf resolv.conf xorg.conf", "r2-multi-conf");
     check(telex, "backup.tar.gz app.war foo.bar obj.has",
           "backup.tar.gz app.war foo.bar obj.has", "r2-extensions");
     check(telex, "hoaiduc@cor.vn admin@var.org", "hoaiduc@cor.vn admin@var.org", "r2-emails");
-    check(telex, "git@github.com:user/fcitx5-vnwin.git",
-          "git@github.com:user/fcitx5-vnwin.git", "r2-git-ssh");
+    check(telex, "git@github.com:user/fcitx5-velokey.git",
+          "git@github.com:user/fcitx5-velokey.git", "r2-git-ssh");
 
     // 5. Markdown mixed Vietnamese + inline code + links
     check(telex,
@@ -232,7 +232,7 @@ void runRound4MillionKeystrokeFuzz() {
                 keys.push_back(alphabet[dist(rng)]);
             }
             std::string out = simulate(eng, keys);
-            VNWIN_REQUIRE(utf32ToUtf8(utf8ToUtf32(out)) == out);
+            VELOKEY_REQUIRE(utf32ToUtf8(utf8ToUtf32(out)) == out);
         }
     }
 }
@@ -254,10 +254,10 @@ void runRound6AllCapsBackspaceAndCaseHelpers() {
     check(telex, "DDI\bF", "DDF", "r6-allcaps-bs-ddf");
 
     // Verify full 72-vowel + Đ/đ Unicode case round-trip
-    VNWIN_REQUIRE(toUpperVnChar(U'đ') == U'Đ' && toLowerVnChar(U'Đ') == U'đ');
-    VNWIN_REQUIRE(toUpperVnChar(U'ự') == U'Ự' && toLowerVnChar(U'Ự') == U'ự');
-    VNWIN_REQUIRE(toUpperVnChar(U'ẫ') == U'Ẫ' && toLowerVnChar(U'Ẫ') == U'ẫ');
-    VNWIN_REQUIRE(isLowerVnChar(U'ệ') && isUpperVnChar(U'Ệ'));
+    VELOKEY_REQUIRE(toUpperVnChar(U'đ') == U'Đ' && toLowerVnChar(U'Đ') == U'đ');
+    VELOKEY_REQUIRE(toUpperVnChar(U'ự') == U'Ự' && toLowerVnChar(U'Ự') == U'ự');
+    VELOKEY_REQUIRE(toUpperVnChar(U'ẫ') == U'Ẫ' && toLowerVnChar(U'Ẫ') == U'ẫ');
+    VELOKEY_REQUIRE(isLowerVnChar(U'ệ') && isUpperVnChar(U'Ệ'));
 }
 
 // ============================================================================
@@ -351,8 +351,8 @@ void runRound9ManualWordRestore() {
             if (!res.handled) {
                 if (ch != '\x1B') screen.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
             } else {
-                VNWIN_REQUIRE(res.delete_count <= screen.size());
-                VNWIN_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
+                VELOKEY_REQUIRE(res.delete_count <= screen.size());
+                VELOKEY_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
                 screen.resize(screen.size() - res.delete_count);
                 screen.append(utf8ToUtf32(res.commit_text));
             }
@@ -361,18 +361,18 @@ void runRound9ManualWordRestore() {
     };
 
     // '\x1B' simulates pressing Shift+Escape instant restore hotkey:
-    VNWIN_REQUIRE(simWithRestoreChar("test\x1B ") == "test ");
-    VNWIN_REQUIRE(simWithRestoreChar("beer\x1B ") == "beer ");
-    VNWIN_REQUIRE(simWithRestoreChar("rust\x1B-analyzer ") == "rust-analyzer ");
-    VNWIN_REQUIRE(simWithRestoreChar("car\x1Bs ") == "cars ");
-    VNWIN_REQUIRE(simWithRestoreChar("hair\x1B ") == "hair ");
+    VELOKEY_REQUIRE(simWithRestoreChar("test\x1B ") == "test ");
+    VELOKEY_REQUIRE(simWithRestoreChar("beer\x1B ") == "beer ");
+    VELOKEY_REQUIRE(simWithRestoreChar("rust\x1B-analyzer ") == "rust-analyzer ");
+    VELOKEY_REQUIRE(simWithRestoreChar("car\x1Bs ") == "cars ");
+    VELOKEY_REQUIRE(simWithRestoreChar("hair\x1B ") == "hair ");
     // When word is pure ASCII or empty, restoreCurrentWord() returns handled == false
     telex.reset();
-    VNWIN_REQUIRE(!telex.restoreCurrentWord().handled);
+    VELOKEY_REQUIRE(!telex.restoreCurrentWord().handled);
     telex.processChar('g');
     telex.processChar('i');
     telex.processChar('t');
-    VNWIN_REQUIRE(!telex.restoreCurrentWord().handled);
+    VELOKEY_REQUIRE(!telex.restoreCurrentWord().handled);
     ++g_checks;
 }
 
@@ -678,7 +678,7 @@ void runRound26UnikeyMacroFileCompatibility() {
     EngineConfig cfg;
     cfg.enable_macro = true;
     cfg.macros = parseMacroStream(iss);
-    VNWIN_REQUIRE(cfg.macros.size() == 3);
+    VELOKEY_REQUIRE(cfg.macros.size() == 3);
 
     VnEngine eng(cfg);
     check(eng, "hn ", "Thủ đô Hà Nội ", "r26-ukmacro-override-crlf");
@@ -693,28 +693,28 @@ void runRound26UnikeyMacroFileCompatibility() {
 void runRound31Rfc3629Utf8Hardening() {
     // 1. Valid 4-byte emoji + Vietnamese NFC round-trip
     std::string valid = "Tiếng Việt 🚀🔥";
-    VNWIN_REQUIRE(utf32ToUtf8(utf8ToUtf32(valid)) == valid);
+    VELOKEY_REQUIRE(utf32ToUtf8(utf8ToUtf32(valid)) == valid);
 
     // 2. Truncated lead byte followed by valid ASCII 'a' MUST NOT swallow 'a'!
     std::u32string trunc = utf8ToUtf32(std::string("\xC3" "a"));
-    VNWIN_REQUIRE(trunc.size() == 2 && trunc[0] == 0xFFFD && trunc[1] == U'a');
+    VELOKEY_REQUIRE(trunc.size() == 2 && trunc[0] == 0xFFFD && trunc[1] == U'a');
 
     // 3. Overlong 2-byte '/' (0xC0 0xAF) must be rejected to U+FFFD, never decoded to '/'!
     std::u32string overlong = utf8ToUtf32(std::string("\xC0\xAF"));
     for (char32_t cp : overlong) {
-        VNWIN_REQUIRE(cp == 0xFFFD);
+        VELOKEY_REQUIRE(cp == 0xFFFD);
     }
 
     // 4. UTF-16 surrogate 0xED 0xA0 0x80 (U+D800) must be rejected to U+FFFD
     std::u32string surr = utf8ToUtf32(std::string("\xED\xA0\x80"));
     for (char32_t cp : surr) {
-        VNWIN_REQUIRE(cp == 0xFFFD);
+        VELOKEY_REQUIRE(cp == 0xFFFD);
     }
 
     // 5. Out-of-range > U+10FFFF in utf32ToUtf8 produces clean valid UTF-8 U+FFFD
     std::u32string bad32 = {0xD800, 0x110000, U'đ'};
     std::u32string round32 = utf8ToUtf32(utf32ToUtf8(bad32));
-    VNWIN_REQUIRE(round32.size() == 3 && round32[0] == 0xFFFD && round32[1] == 0xFFFD && round32[2] == U'đ');
+    VELOKEY_REQUIRE(round32.size() == 3 && round32[0] == 0xFFFD && round32[1] == 0xFFFD && round32[2] == U'đ');
     ++g_checks;
 }
 

@@ -7,7 +7,7 @@
 #include <thread>
 #include <vector>
 
-using namespace vnwin;
+using namespace velokey;
 
 namespace {
 

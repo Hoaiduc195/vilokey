@@ -1,4 +1,4 @@
-#include "vnwin.h"
+#include "velokey.h"
 
 #include <fcitx-utils/key.h>
 #include <fcitx-utils/keysym.h>
@@ -15,7 +15,7 @@
 #include <cstdlib>
 #include <string_view>
 
-namespace vnwin {
+namespace velokey {
 
 namespace {
 
@@ -104,7 +104,7 @@ void clearAnyResidualPreedit(fcitx::InputContext* ic) {
 
 } // namespace
 
-void VnWinState::flushPendingCommit(fcitx::InputContext* ic) {
+void VeloKeyState::flushPendingCommit(fcitx::InputContext* ic) {
     if (pending_timer_) {
         pending_timer_.reset();
     }
@@ -117,22 +117,22 @@ void VnWinState::flushPendingCommit(fcitx::InputContext* ic) {
     }
 }
 
-void VnWinState::cancelPendingCommit() {
+void VeloKeyState::cancelPendingCommit() {
     pending_timer_.reset();
     pending_commit_.clear();
 }
 
-VnWinEngine::VnWinEngine(fcitx::Instance* instance)
+VeloKeyEngine::VeloKeyEngine(fcitx::Instance* instance)
     : instance_(instance),
       factory_([this](fcitx::InputContext& ic) {
-          return new VnWinState(makeEngineConfig(), isDefaultEnglishApp(&ic));
+          return new VeloKeyState(makeEngineConfig(), isDefaultEnglishApp(&ic));
       }) {
     reloadConfig();
-    instance_->inputContextManager().registerProperty("vnwinState", &factory_);
+    instance_->inputContextManager().registerProperty("velokeyState", &factory_);
     initTrayActions();
 }
 
-EngineConfig VnWinEngine::makeEngineConfig() const {
+EngineConfig VeloKeyEngine::makeEngineConfig() const {
     EngineConfig cfg;
     cfg.method = *config_.inputMethod;
     cfg.modern_tone = *config_.modernTone;
@@ -176,7 +176,7 @@ EngineConfig VnWinEngine::makeEngineConfig() const {
     return cfg;
 }
 
-void VnWinEngine::propagateConfigToContexts() {
+void VeloKeyEngine::propagateConfigToContexts() {
     EngineConfig cfg = makeEngineConfig();
     instance_->inputContextManager().foreach([&cfg, this](fcitx::InputContext* ic) {
         if (auto* st = ic->propertyFor(&factory_)) {
@@ -187,15 +187,15 @@ void VnWinEngine::propagateConfigToContexts() {
     });
 }
 
-void VnWinEngine::initTrayActions() {
+void VeloKeyEngine::initTrayActions() {
     auto* ui = &instance_->userInterfaceManager();
 
-    ui->registerAction("vnwin-menu", &rootMenuAction_);
-    ui->registerAction("vnwin-toggle-vn-en", &toggleSubModeAction_);
-    ui->registerAction("vnwin-toggle-method", &toggleMethodAction_);
-    ui->registerAction("vnwin-toggle-modern-tone", &toggleModernToneAction_);
-    ui->registerAction("vnwin-toggle-auto-restore", &toggleAutoRestoreAction_);
-    ui->registerAction("vnwin-toggle-macro", &toggleMacroAction_);
+    ui->registerAction("velokey-menu", &rootMenuAction_);
+    ui->registerAction("velokey-toggle-vn-en", &toggleSubModeAction_);
+    ui->registerAction("velokey-toggle-method", &toggleMethodAction_);
+    ui->registerAction("velokey-toggle-modern-tone", &toggleModernToneAction_);
+    ui->registerAction("velokey-toggle-auto-restore", &toggleAutoRestoreAction_);
+    ui->registerAction("velokey-toggle-macro", &toggleMacroAction_);
 
     toggleModernToneAction_.setCheckable(true);
     toggleAutoRestoreAction_.setCheckable(true);
@@ -225,7 +225,7 @@ void VnWinEngine::initTrayActions() {
                                    ? InputMethod::Vni
                                    : InputMethod::Telex;
             config_.inputMethod.setValue(next);
-            fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
+            fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
             propagateConfigToContexts();
             if (ic) {
                 instance_->userInterfaceManager().update(
@@ -236,37 +236,37 @@ void VnWinEngine::initTrayActions() {
     signalConns_.push_back(toggleModernToneAction_.connect<fcitx::SimpleAction::Activated>(
         [this](fcitx::InputContext*) {
             config_.modernTone.setValue(!*config_.modernTone);
-            fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
+            fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
             propagateConfigToContexts();
         }));
 
     signalConns_.push_back(toggleAutoRestoreAction_.connect<fcitx::SimpleAction::Activated>(
         [this](fcitx::InputContext*) {
             config_.autoRestore.setValue(!*config_.autoRestore);
-            fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
+            fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
             propagateConfigToContexts();
         }));
 
     signalConns_.push_back(toggleMacroAction_.connect<fcitx::SimpleAction::Activated>(
         [this](fcitx::InputContext*) {
             config_.enableMacro.setValue(!*config_.enableMacro);
-            fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
+            fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
             propagateConfigToContexts();
         }));
 
     syncTrayActions(nullptr);
 }
 
-void VnWinEngine::syncTrayActions(fcitx::InputContext* ic) {
+void VeloKeyEngine::syncTrayActions(fcitx::InputContext* ic) {
     bool is_en = ic ? isEffectiveEnglishMode(ic) : false;
     bool is_vni = (*config_.inputMethod == InputMethod::Vni);
 
-    rootMenuAction_.setIcon(is_en ? "fcitx-vnwin-en" : "fcitx-vnwin");
+    rootMenuAction_.setIcon(is_en ? "fcitx-velokey-en" : "fcitx-velokey");
     rootMenuAction_.setShortText(
-        is_en ? _("VNWin: English (EN)")
-              : (is_vni ? _("VNWin: Tiếng Việt (VNI)") : _("VNWin: Tiếng Việt (Telex)")));
+        is_en ? _("VeloKey: English (EN)")
+              : (is_vni ? _("VeloKey: Tiếng Việt (VNI)") : _("VeloKey: Tiếng Việt (Telex)")));
 
-    toggleSubModeAction_.setIcon(is_en ? "fcitx-vnwin-en" : "fcitx-vnwin");
+    toggleSubModeAction_.setIcon(is_en ? "fcitx-velokey-en" : "fcitx-velokey");
     toggleSubModeAction_.setShortText(
         is_en ? _("Chế độ cửa sổ: Tiếng Anh -> Bấm để bật Tiếng Việt")
               : _("Chế độ cửa sổ: Tiếng Việt -> Bấm để tạm sang Tiếng Anh"));
@@ -294,17 +294,17 @@ void VnWinEngine::syncTrayActions(fcitx::InputContext* ic) {
     }
 }
 
-void VnWinEngine::reloadConfig() {
-    fcitx::readAsIni(config_, "conf/vnwin.conf");
+void VeloKeyEngine::reloadConfig() {
+    fcitx::readAsIni(config_, "conf/velokey.conf");
 }
 
-void VnWinEngine::setConfig(const fcitx::RawConfig& config) {
+void VeloKeyEngine::setConfig(const fcitx::RawConfig& config) {
     config_.load(config, true);
-    fcitx::safeSaveAsIni(config_, "conf/vnwin.conf");
+    fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
     propagateConfigToContexts();
 }
 
-bool VnWinEngine::isExcludedApp(fcitx::InputContext* ic) const {
+bool VeloKeyEngine::isExcludedApp(fcitx::InputContext* ic) const {
     if (!ic) return false;
     std::string prog = toLowerAscii(ic->program());
     if (prog.empty()) return false;
@@ -323,7 +323,7 @@ bool VnWinEngine::isExcludedApp(fcitx::InputContext* ic) const {
     return false;
 }
 
-bool VnWinEngine::isDefaultEnglishApp(fcitx::InputContext* ic) const {
+bool VeloKeyEngine::isDefaultEnglishApp(fcitx::InputContext* ic) const {
     if (!ic) return false;
     std::string prog = toLowerAscii(ic->program());
     if (prog.empty()) return false;
@@ -339,7 +339,7 @@ bool VnWinEngine::isDefaultEnglishApp(fcitx::InputContext* ic) const {
     return false;
 }
 
-bool VnWinEngine::isEffectiveEnglishMode(fcitx::InputContext* ic) const {
+bool VeloKeyEngine::isEffectiveEnglishMode(fcitx::InputContext* ic) const {
     if (!ic) return false;
     if (isExcludedApp(ic)) return true;
     if (auto* st = ic->propertyFor(&factory_)) {
@@ -348,7 +348,7 @@ bool VnWinEngine::isEffectiveEnglishMode(fcitx::InputContext* ic) const {
     return false;
 }
 
-std::string VnWinEngine::subMode(const fcitx::InputMethodEntry&,
+std::string VeloKeyEngine::subMode(const fcitx::InputMethodEntry&,
                                  fcitx::InputContext& ic) {
     if (isEffectiveEnglishMode(&ic)) {
         return _("English (Bypass)");
@@ -357,17 +357,17 @@ std::string VnWinEngine::subMode(const fcitx::InputMethodEntry&,
                                                       : _("Tiếng Việt (Telex)");
 }
 
-std::string VnWinEngine::subModeIconImpl(const fcitx::InputMethodEntry&,
+std::string VeloKeyEngine::subModeIconImpl(const fcitx::InputMethodEntry&,
                                          fcitx::InputContext& ic) {
-    return isEffectiveEnglishMode(&ic) ? "fcitx-vnwin-en" : "fcitx-vnwin";
+    return isEffectiveEnglishMode(&ic) ? "fcitx-velokey-en" : "fcitx-velokey";
 }
 
-std::string VnWinEngine::subModeLabelImpl(const fcitx::InputMethodEntry&,
+std::string VeloKeyEngine::subModeLabelImpl(const fcitx::InputMethodEntry&,
                                           fcitx::InputContext& ic) {
     return isEffectiveEnglishMode(&ic) ? "EN" : "VN";
 }
 
-bool VnWinEngine::canSafelyUseSurroundingText(fcitx::InputContext* ic,
+bool VeloKeyEngine::canSafelyUseSurroundingText(fcitx::InputContext* ic,
                                               const EditResult& res) const {
     if (!ic) return false;
     auto flags = ic->capabilityFlags();
@@ -408,7 +408,7 @@ bool VnWinEngine::canSafelyUseSurroundingText(fcitx::InputContext* ic,
     return true;
 }
 
-void VnWinEngine::activate(const fcitx::InputMethodEntry&,
+void VeloKeyEngine::activate(const fcitx::InputMethodEntry&,
                            fcitx::InputContextEvent& event) {
     auto* ic = event.inputContext();
     clearAnyResidualPreedit(ic);
@@ -421,7 +421,7 @@ void VnWinEngine::activate(const fcitx::InputMethodEntry&,
     ic->statusArea().addAction(fcitx::StatusGroup::InputMethod, &rootMenuAction_);
 }
 
-void VnWinEngine::deactivate(const fcitx::InputMethodEntry&,
+void VeloKeyEngine::deactivate(const fcitx::InputMethodEntry&,
                               fcitx::InputContextEvent& event) {
     auto* ic = event.inputContext();
     if (auto* st = ic->propertyFor(&factory_)) {
@@ -431,7 +431,7 @@ void VnWinEngine::deactivate(const fcitx::InputMethodEntry&,
     clearAnyResidualPreedit(ic);
 }
 
-void VnWinEngine::reset(const fcitx::InputMethodEntry&,
+void VeloKeyEngine::reset(const fcitx::InputMethodEntry&,
                          fcitx::InputContextEvent& event) {
     auto* ic = event.inputContext();
     if (auto* st = ic->propertyFor(&factory_)) {
@@ -440,8 +440,8 @@ void VnWinEngine::reset(const fcitx::InputMethodEntry&,
     }
 }
 
-void VnWinEngine::applyEdit(fcitx::InputContext* ic,
-                            VnWinState* state,
+void VeloKeyEngine::applyEdit(fcitx::InputContext* ic,
+                            VeloKeyState* state,
                             const EditResult& res) {
     if (!res.handled) return;
 
@@ -506,7 +506,7 @@ void VnWinEngine::applyEdit(fcitx::InputContext* ic,
     }
 }
 
-void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
+void VeloKeyEngine::keyEvent(const fcitx::InputMethodEntry&,
                            fcitx::KeyEvent& keyEvent) {
     fcitx::InputContext* ic = keyEvent.inputContext();
     auto* state = ic->propertyFor(&factory_);
@@ -639,6 +639,6 @@ void VnWinEngine::keyEvent(const fcitx::InputMethodEntry&,
     }
 }
 
-} // namespace vnwin
+} // namespace velokey
 
-FCITX_ADDON_FACTORY(vnwin::VnWinFactory)
+FCITX_ADDON_FACTORY(velokey::VeloKeyFactory)

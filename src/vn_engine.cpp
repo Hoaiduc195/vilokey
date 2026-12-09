@@ -8,7 +8,7 @@
 #include <istream>
 #include <string_view>
 
-namespace vnwin {
+namespace velokey {
 
 namespace {
 
@@ -2265,4 +2265,4 @@ EditResult VnEngine::processChar(char ch) {
     return {};
 }
 
-} // namespace vnwin
+} // namespace velokey

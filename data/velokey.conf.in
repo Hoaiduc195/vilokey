@@ -1,0 +1,8 @@
+[InputMethod]
+Name=VeloKey (Windows-like Vietnamese)
+Name[vi]=Tiếng Việt (VeloKey - Kiểu Windows)
+Icon=fcitx-velokey
+Label=VN
+LangCode=vi
+Addon=velokey
+Configurable=True

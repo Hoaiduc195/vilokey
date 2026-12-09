@@ -1,8 +1,8 @@
-pkgbase = fcitx5-vnwin
-	pkgdesc = Windows-like (UniKey/EVKey no-preedit) Vietnamese Input Method for Fcitx5
+pkgbase = fcitx5-velokey
+	pkgdesc = Ultra-fast C++20 zero-preedit (UniKey/EVKey Windows-style) Vietnamese Input Method for Fcitx5
 	pkgver = 0.3.0
 	pkgrel = 1
-	url = https://github.com/Hoaiduc195/fcitx5-vnwin
+	url = https://github.com/Hoaiduc195/fcitx5-velokey
 	arch = x86_64
 	arch = aarch64
 	license = MIT
@@ -11,10 +11,11 @@ pkgbase = fcitx5-vnwin
 	makedepends = gcc
 	depends = fcitx5
 	depends = hicolor-icon-theme
-	optdepends = fcitx5-configtool: GUI configuration tool for VNWin settings
+	optdepends = fcitx5-configtool: GUI configuration tool for VeloKey settings
 	optdepends = fcitx5-gtk: GTK3/GTK4 input method module support
 	optdepends = fcitx5-qt: Qt5/Qt6 input method module support
-	provides = fcitx5-vnwin
-	conflicts = fcitx5-vnwin-git
+	provides = fcitx5-velokey
+	conflicts = fcitx5-velokey-git
+	conflicts = fcitx5-vnwin
 
-pkgname = fcitx5-vnwin
+pkgname = fcitx5-velokey

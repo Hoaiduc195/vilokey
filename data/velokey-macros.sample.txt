@@ -1,6 +1,6 @@
 ; DO NOT DELETE THIS LINE*** version=1 ***
-; Sample UniKey / EVKey compatible Smart-Case macro table for fcitx5-vnwin
-; Import via: vnwin-ctl macro import /usr/share/doc/fcitx5-vnwin/vnwin-macros.sample.txt
+; Sample UniKey / EVKey compatible Smart-Case macro table for fcitx5-velokey
+; Import via: velokey-ctl macro import /usr/share/doc/fcitx5-velokey/velokey-macros.sample.txt
 ; Smart-Case automatically matches your casing:
 ;   vn -> Việt Nam | VN -> VIỆT NAM
 ;   ko -> không    | Ko -> Không    | KO -> KHÔNG
