@@ -69,6 +69,7 @@ jobs:
       - name: Install Arch Build & Fcitx5 Dependencies
         run: |
           grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
+          sed -i '/^NoExtract/d' /etc/pacman.conf
           pacman -Syu --noconfirm --needed \
             base-devel cmake extra-cmake-modules fcitx5 hicolor-icon-theme git
 
