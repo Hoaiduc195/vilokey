@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 232" width="960" height="232" fill="none">
+  <defs>
+    <linearGradient id="bl-card" x1="0" y1="0" x2="960" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#FFF1F2"/>
+    </linearGradient>
+    <linearGradient id="bl-key-base" x1="40" y1="32" x2="210" y2="208" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2E323D"/>
+      <stop offset="100%" stop-color="#090A0F"/>
+    </linearGradient>
+    <linearGradient id="bl-key-top" x1="56" y1="44" x2="196" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2330"/>
+      <stop offset="100%" stop-color="#10131C"/>
+    </linearGradient>
+    <linearGradient id="bl-red" x1="148" y1="168" x2="270" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4D6D"/>
+      <stop offset="100%" stop-color="#BE123C"/>
+    </linearGradient>
+    <linearGradient id="bl-gold" x1="210" y1="96" x2="352" y2="164" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="bl-vn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E53935"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+    <linearGradient id="bl-en" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E88E5"/>
+      <stop offset="100%" stop-color="#0D47A1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Hero Card -->
+  <rect x="2" y="2" width="956" height="228" rx="22" fill="url(#bl-card)" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <!-- Left: Sculpted VeloKey Keycap Emblem -->
+  <g transform="translate(30, 26) scale(0.35)">
+    <rect x="44" y="38" width="424" height="432" rx="96" fill="url(#bl-key-base)" stroke="#4B5563" stroke-width="4" stroke-opacity="0.6"/>
+    <rect x="86" y="68" width="340" height="340" rx="68" fill="url(#bl-key-top)" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="4"/>
+    <rect x="116" y="214" width="34" height="11" rx="5.5" fill="#F43F5E" opacity="0.92"/>
+    <rect x="104" y="242" width="42" height="11" rx="5.5" fill="#FB7185" opacity="0.62"/>
+    <rect x="122" y="270" width="28" height="11" rx="5.5" fill="#38BDF8" opacity="0.78"/>
+    <path d="M152 184 C147 173 155 160 167 160 H209 C217 160 224 165 227 172 L266 274 L238 344 C234 353 222 353 217 344 L152 184 Z" fill="url(#bl-red)"/>
+    <path d="M234 346 L307 172 C310 165 317 160 325 160 H369 C381 160 389 173 384 184 L293 364 C287 376 275 382 262 382 C248 382 237 375 232 362 L234 346 Z" fill="#FB7185"/>
+    <path d="M216 142 L256 104 C260 100 266 100 270 104 L310 142 C315 147 311 156 304 156 H285 C281 156 278 154 275 152 L263 140 L251 152 C248 154 245 156 241 156 H222 C215 156 211 147 216 142 Z" fill="url(#bl-gold)"/>
+    <path d="M322 124 L350 98 C355 93 364 98 361 105 L346 133 C343 138 337 140 331 138 L324 135 C319 133 318 128 322 124 Z" fill="url(#bl-gold)"/>
+  </g>
+
+  <!-- Center: Brand Wordmark & Value Proposition -->
+  <rect x="228" y="34" width="136" height="24" rx="12" fill="#FFE4E6" stroke="#FDA4AF"/>
+  <text x="296" y="50" text-anchor="middle" font-family="JetBrains Mono, Fira Code, monospace" font-size="12" font-weight="700" fill="#BE123C">fcitx5-velokey</text>
+
+  <text x="226" y="110" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.2" fill="#0F172A">Velo<tspan fill="#E11D48">Key</tspan></text>
+
+  <text x="228" y="143" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15" font-weight="500" fill="#475569">Windows-identical Zero-Preedit Vietnamese Input Method for Fcitx5</text>
+
+  <!-- Feature Pills -->
+  <g font-family="JetBrains Mono, Fira Code, monospace" font-size="11.5" font-weight="600">
+    <rect x="228" y="166" width="126" height="28" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="291" y="184" text-anchor="middle" fill="#B45309">⚡ 3.34M keys/s</text>
+
+    <rect x="362" y="166" width="124" height="28" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="424" y="184" text-anchor="middle" fill="#BE123C">Zero-Preedit</text>
+
+    <rect x="494" y="166" width="132" height="28" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="560" y="184" text-anchor="middle" fill="#1D4ED8">Wayland &amp; X11</text>
+
+    <rect x="634" y="166" width="106" height="28" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="687" y="184" text-anchor="middle" fill="#047857">C++20 LUT</text>
+  </g>
+
+  <!-- Right: Vertically-centered Windows-Style VN / EN Tray Sub-Mode Card -->
+  <g transform="translate(778, 62)">
+    <rect x="0" y="0" width="148" height="108" rx="16" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="74" y="23" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.7" fill="#64748B">TRAY SUB-MODES</text>
+    <!-- VN Red Badge -->
+    <g transform="translate(18, 36)">
+      <rect x="0" y="0" width="52" height="52" rx="12" fill="url(#bl-vn)"/>
+      <polygon points="26,7 27.8,12.4 33.4,12.4 28.9,15.7 30.6,21.1 26,17.8 21.4,21.1 23.1,15.7 18.6,12.4 24.2,12.4" fill="#FFD54F"/>
+      <text x="26" y="42.5" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="20" fill="#FFFFFF">VN</text>
+    </g>
+    <!-- EN Blue Badge -->
+    <g transform="translate(78, 36)">
+      <rect x="0" y="0" width="52" height="52" rx="12" fill="url(#bl-en)"/>
+      <rect x="15" y="11" width="22" height="4.5" rx="2.25" fill="#90CAF9"/>
+      <text x="26" y="42.5" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="20" fill="#FFFFFF">EN</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <!-- Outer keycap housing gradient -->
+    <linearGradient id="vk-base" x1="64" y1="40" x2="448" y2="472" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2E323D"/>
+      <stop offset="55%" stop-color="#181A20"/>
+      <stop offset="100%" stop-color="#090A0F"/>
+    </linearGradient>
+    <!-- Inner sculpted keycap dish gradient -->
+    <linearGradient id="vk-top" x1="96" y1="72" x2="416" y2="408" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2330"/>
+      <stop offset="100%" stop-color="#10131C"/>
+    </linearGradient>
+    <!-- Crimson Vietnamese Velocity V gradient -->
+    <linearGradient id="vk-red" x1="148" y1="168" x2="270" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4D6D"/>
+      <stop offset="55%" stop-color="#E11D48"/>
+      <stop offset="100%" stop-color="#9F1239"/>
+    </linearGradient>
+    <!-- Right wing electric flame accent -->
+    <linearGradient id="vk-wing" x1="360" y1="156" x2="235" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDA4AF"/>
+      <stop offset="35%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+    <!-- Golden Vietnamese Circumflex & Sac Tone Spark -->
+    <linearGradient id="vk-gold" x1="210" y1="96" x2="352" y2="164" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <!-- Subtle keycap bottom RGB rim glow -->
+    <linearGradient id="vk-rim" x1="120" y1="438" x2="392" y2="438" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E11D48" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#F43F5E" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft ground elevation shadow (pure SVG 1.1 geometry, 100% renderer-compatible) -->
+  <rect x="52" y="58" width="408" height="424" rx="96" fill="#000000" fill-opacity="0.22"/>
+
+  <!-- Mechanical Keycap Outer Skirt -->
+  <rect x="44" y="38" width="424" height="432" rx="96" fill="url(#vk-base)"/>
+  <rect x="46" y="40" width="420" height="428" rx="94" stroke="#4B5563" stroke-width="3" stroke-opacity="0.55"/>
+
+  <!-- Mechanical Keycap Bevel Chamfer Lines -->
+  <path d="M78 72 L106 96" stroke="#6B7280" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M434 72 L406 96" stroke="#6B7280" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M76 434 L106 398" stroke="#050608" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+  <path d="M436 434 L406 398" stroke="#050608" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+
+  <!-- Sculpted Top Keycap Dish -->
+  <rect x="86" y="68" width="340" height="340" rx="68" fill="url(#vk-top)"/>
+  <rect x="87.5" y="69.5" width="337" height="337" rx="66.5" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="3"/>
+
+  <!-- RGB Under-glow Strip on Keycap Front Lip -->
+  <rect x="136" y="436" width="240" height="7" rx="3.5" fill="url(#vk-rim)"/>
+
+  <!-- Velocity Motion Streaks (3.34M keys/sec) -->
+  <rect x="116" y="214" width="34" height="11" rx="5.5" fill="#F43F5E" opacity="0.92"/>
+  <rect x="104" y="242" width="42" height="11" rx="5.5" fill="#FB7185" opacity="0.62"/>
+  <rect x="122" y="270" width="28" height="11" rx="5.5" fill="#38BDF8" opacity="0.78"/>
+
+  <!-- Aerodynamic VeloKey "V" Mark -->
+  <path d="M152 184 C147 173 155 160 167 160 H209 C217 160 224 165 227 172 L266 274 L238 344 C234 353 222 353 217 344 L152 184 Z" fill="url(#vk-red)"/>
+  <path d="M234 346 L307 172 C310 165 317 160 325 160 H369 C381 160 389 173 384 184 L293 364 C287 376 275 382 262 382 C248 382 237 375 232 362 L234 346 Z" fill="url(#vk-wing)"/>
+
+  <!-- Vietnamese Circumflex (^) + Sắc Tone Spark -->
+  <path d="M216 142 L256 104 C260 100 266 100 270 104 L310 142 C315 147 311 156 304 156 H285 C281 156 278 154 275 152 L263 140 L251 152 C248 154 245 156 241 156 H222 C215 156 211 147 216 142 Z" fill="url(#vk-gold)"/>
+  <path d="M322 124 L350 98 C355 93 364 98 361 105 L346 133 C343 138 337 140 331 138 L324 135 C319 133 318 128 322 124 Z" fill="url(#vk-gold)"/>
+</svg>

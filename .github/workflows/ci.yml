@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sanitizers-and-tests:
+    name: C++20 Tests + ASan/UBSan + TSan (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Fcitx5 & Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config \
+            extra-cmake-modules libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev
+
+      - name: Build & Run All 9 CTest Suites (ASan + UBSan + -Werror)
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          cmake -B build-asan -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DBUILD_FCITX5_ADDON=ON \
+            -DBUILD_TESTS=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -Werror"
+          cmake --build build-asan
+          ctest --test-dir build-asan --output-on-failure
+
+      - name: Build & Run 8-Thread Stress Suite (ThreadSanitizer + -Werror)
+        env:
+          TSAN_OPTIONS: halt_on_error=1
+        run: |
+          cmake -B build-tsan -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DBUILD_FCITX5_ADDON=OFF \
+            -DBUILD_TESTS=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer -Werror"
+          cmake --build build-tsan --target test_thread_safety
+          setarch "$(uname -m)" -R ./build-tsan/test_thread_safety
+
+  archlinux-package:
+    name: Arch Linux makepkg + ABI + Doctor
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Arch Build & Fcitx5 Dependencies
+        run: |
+          grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed \
+            base-devel cmake extra-cmake-modules fcitx5 hicolor-icon-theme git
+
+      - name: Verify .SRCINFO, Build & Check Arch Package via makepkg
+        run: |
+          useradd -m -G wheel builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+          cp -a . /tmp/fcitx5-velokey
+          chown -R builder:builder /tmp/fcitx5-velokey
+          su - builder -c '
+            set -euo pipefail
+            cd /tmp/fcitx5-velokey/arch
+            diff -u .SRCINFO <(makepkg --printsrcinfo)
+            makepkg -s --noconfirm
+          '
+          pacman -U --noconfirm /tmp/fcitx5-velokey/arch/fcitx5-velokey-*.pkg.tar.*
+
+      - name: Verify ABI Symbol Hygiene & Run velokey-doctor
+        run: |
+          strong_syms="$(nm -D --defined-only /usr/lib/fcitx5/libvelokey.so | awk '$2 ~ /^[TDBR]$/ {print $3}')"
+          test "${strong_syms}" = "fcitx_addon_factory_instance"
+          ! nm -D --defined-only /usr/lib/fcitx5/libvelokey.so | grep -q "_ZN7velokey"
+          su - builder -c '
+            set -euo pipefail
+            mkdir -p ~/.config/fcitx5
+            printf "[Groups/0/Items/0]\nName=velokey\n" > ~/.config/fcitx5/profile
+            velokey-ctl macro import /usr/share/doc/fcitx5-velokey/velokey-macros.sample.txt
+            XMODIFIERS=@im=fcitx velokey-doctor
+          '
