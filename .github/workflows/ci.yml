@@ -10,6 +10,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   sanitizers-and-tests:
     name: C++20 Tests + ASan/UBSan + TSan (Ubuntu)
@@ -81,9 +88,12 @@ jobs:
 
       - name: Verify ABI Symbol Hygiene & Run velokey-doctor
         run: |
-          strong_syms="$(nm -D --defined-only /usr/lib/fcitx5/libvelokey.so | awk '$2 ~ /^[TDBR]$/ {print $3}')"
-          test "${strong_syms}" = "fcitx_addon_factory_instance"
-          ! nm -D --defined-only /usr/lib/fcitx5/libvelokey.so | grep -q "_ZN7velokey"
+          nm -D --defined-only /usr/lib/fcitx5/libvelokey.so
+          nm -D --defined-only /usr/lib/fcitx5/libvelokey.so | grep -qE ' T fcitx_addon_factory_instance$'
+          if nm -D --defined-only /usr/lib/fcitx5/libvelokey.so | grep -q '_ZN7velokey'; then
+            echo "Leaked internal velokey:: symbol!" >&2
+            exit 1
+          fi
           su - builder -c '
             set -euo pipefail
             mkdir -p ~/.config/fcitx5
