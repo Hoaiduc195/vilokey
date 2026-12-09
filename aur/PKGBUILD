@@ -1,0 +1,37 @@
+# Maintainer: Hoaiduc195 <hoaiducduong19@gmail.com>
+pkgname=fcitx5-vilokey
+pkgver=0.3.0
+pkgrel=1
+pkgdesc="Ultra-fast C++20 zero-preedit (UniKey/EVKey Windows-style) Vietnamese Input Method for Fcitx5"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Hoaiduc195/vilokey"
+license=('MIT')
+provides=('vilokey' 'fcitx5-vilokey')
+conflicts=('fcitx5-vilokey-git' 'fcitx5-velokey' 'fcitx5-vnwin')
+depends=('bash' 'fcitx5' 'gcc-libs' 'glibc' 'hicolor-icon-theme')
+optdepends=(
+    'fcitx5-configtool: GUI configuration tool for ViloKey settings'
+    'fcitx5-gtk: GTK3/GTK4 input method module support'
+    'fcitx5-qt: Qt5/Qt6 input method module support'
+)
+makedepends=('cmake' 'extra-cmake-modules' 'gcc')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('367e5d66ddda51e170a2ca5743563f699b6b7f4c3465da624195647accb02e4e')
+
+build() {
+    cmake -B build -S "vilokey-${pkgver}" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_FCITX5_ADDON=ON \
+        -DBUILD_TESTS=ON
+    cmake --build build -j"$(nproc)"
+}
+
+check() {
+    ctest --test-dir build --output-on-failure
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install build
+    install -Dm644 "vilokey-${pkgver}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
