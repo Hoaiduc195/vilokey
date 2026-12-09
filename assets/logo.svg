@@ -62,7 +62,7 @@
   <rect x="104" y="242" width="42" height="11" rx="5.5" fill="#FB7185" opacity="0.62"/>
   <rect x="122" y="270" width="28" height="11" rx="5.5" fill="#38BDF8" opacity="0.78"/>
 
-  <!-- Aerodynamic VeloKey "V" Mark -->
+  <!-- Aerodynamic ViloKey "V" Mark -->
   <path d="M152 184 C147 173 155 160 167 160 H209 C217 160 224 165 227 172 L266 274 L238 344 C234 353 222 353 217 344 L152 184 Z" fill="url(#vk-red)"/>
   <path d="M234 346 L307 172 C310 165 317 160 325 160 H369 C381 160 389 173 384 184 L293 364 C287 376 275 382 262 382 C248 382 237 375 232 362 L234 346 Z" fill="url(#vk-wing)"/>
 

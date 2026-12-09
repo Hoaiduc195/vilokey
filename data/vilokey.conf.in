@@ -1,0 +1,8 @@
+[InputMethod]
+Name=ViloKey (Windows-like Vietnamese)
+Name[vi]=Tiếng Việt (ViloKey - Kiểu Windows)
+Icon=fcitx-vilokey
+Label=VN
+LangCode=vi
+Addon=vilokey
+Configurable=True

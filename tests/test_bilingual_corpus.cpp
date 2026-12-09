@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-#define VELOKEY_REQUIRE_EQ(actual, expected, label)                                                  \
+#define VILOKEY_REQUIRE_EQ(actual, expected, label)                                                  \
     do {                                                                                           \
         const std::string _act = (actual);                                                         \
         const std::string _exp = (expected);                                                       \
@@ -18,7 +18,7 @@
 
 namespace {
 
-using namespace velokey;
+using namespace vilokey;
 
 std::string typeParagraph(const EngineConfig& cfg, std::string_view keys) {
     VnEngine engine(cfg);
@@ -51,7 +51,7 @@ void testDomain1ArchLinuxGuide() {
     const char* input =
         "Huwowngs daanx caif ddawtj booj gox Tieengs Vieetj treen Arch Linux:\n"
         "1. Chayj leenhj `sudo pacman -S --needed fcitx5 fcitx5-qt fcitx5-gtk` trong terminal.\n"
-        "2. Kieerm tra file ~/.config/fcitx5/conf/velokey.conf vaf .bashrc hoawcj /etc/environment.\n"
+        "2. Kieerm tra file ~/.config/fcitx5/conf/vilokey.conf vaf .bashrc hoawcj /etc/environment.\n"
         "3. Biến moois truwowngf $XDG_SESSION_TYPE treen wayland vaf hyprland hooj trowj mượt maf.\n"
         "4. Giair nens gois test.tar.gz vowis cowf --test-dir vaf xem taif lieeuj taij https://archlinux.org.";
 
@@ -59,7 +59,7 @@ void testDomain1ArchLinuxGuide() {
     const char* pure_ascii_input =
         "Huwowngs daanx caif ddawtj booj gox Tieengs Vieetj treen Arch Linux:\n"
         "1. Chayj leenhj `sudo pacman -S --needed fcitx5 fcitx5-qt fcitx5-gtk` trong terminal.\n"
-        "2. Kieerm tra file ~/.config/fcitx5/conf/velokey.conf vaf .bashrc hoawcj /etc/environment.\n"
+        "2. Kieerm tra file ~/.config/fcitx5/conf/vilokey.conf vaf .bashrc hoawcj /etc/environment.\n"
         "3. Bieens mooi truwowngf $XDG_SESSION_TYPE treen wayland vaf hyprland hoox trowj muwowtj maf.\n"
         "4. Giair nens gois test.tar.gz vowis cowf --test-dir vaf xem taif lieeuj taij https://archlinux.org.";
     (void)input;
@@ -67,11 +67,11 @@ void testDomain1ArchLinuxGuide() {
     const char* expected =
         "Hướng dẫn cài đặt bộ gõ Tiếng Việt trên Arch Linux:\n"
         "1. Chạy lệnh `sudo pacman -S --needed fcitx5 fcitx5-qt fcitx5-gtk` trong terminal.\n"
-        "2. Kiểm tra file ~/.config/fcitx5/conf/velokey.conf và .bashrc hoặc /etc/environment.\n"
+        "2. Kiểm tra file ~/.config/fcitx5/conf/vilokey.conf và .bashrc hoặc /etc/environment.\n"
         "3. Biến môi trường $XDG_SESSION_TYPE trên wayland và hyprland hỗ trợ mượt mà.\n"
         "4. Giải nén gói test.tar.gz với cờ --test-dir và xem tài liệu tại https://archlinux.org.";
 
-    VELOKEY_REQUIRE_EQ(typeParagraph(cfg, pure_ascii_input), expected, "Domain 1: Arch Linux Guide");
+    VILOKEY_REQUIRE_EQ(typeParagraph(cfg, pure_ascii_input), expected, "Domain 1: Arch Linux Guide");
     std::cout << "  [OK] Domain 1: Arch Linux & Wayland installation tutorial\n";
 }
 
@@ -95,7 +95,7 @@ void testDomain2AnnotatedPolyglotCode() {
         "// Mã hex 0x500dd không bị biến thành tiền tệ 500đ!\n"
         "std::string pat = \"\\w+\\s*\\r\\n\"; // Biểu thức chính quy";
 
-    VELOKEY_REQUIRE_EQ(typeParagraph(cfg, input), expected, "Domain 2: Annotated Polyglot Code");
+    VILOKEY_REQUIRE_EQ(typeParagraph(cfg, input), expected, "Domain 2: Annotated Polyglot Code");
     std::cout << "  [OK] Domain 2: Annotated C++/Rust/Regex source code & snake_case identifiers\n";
 }
 
@@ -122,7 +122,7 @@ void testDomain3VietnameseGeography63Provinces() {
         "Quảng Ngãi, Kon Tum, Gia Lai (Kông Chro), Đắk Lắk, Đăk Nông, Lâm Đồng,\n"
         "Bà Rịa - Vũng Tàu, Cần Thơ, Mũi Cà Mau, quần đảo Hoàng Sa và Trường Sa.";
 
-    VELOKEY_REQUIRE_EQ(typeParagraph(cfg, pure_ascii_input), expected, "Domain 3: Vietnamese Geography");
+    VILOKEY_REQUIRE_EQ(typeParagraph(cfg, pure_ascii_input), expected, "Domain 3: Vietnamese Geography");
     std::cout << "  [OK] Domain 3: Vietnamese 63-province & Central Highlands geography\n";
 }
 
@@ -148,7 +148,7 @@ void testDomain4EcommerceFinanceAndBilingualEnglish() {
         "Hệ thống server mới giúp user kiểm tra task, work, book, pure, sure, zeros và cursor.\n"
         "Gõ linh hoạt tiếng Việt và thuế GTGT vẫn chuẩn xác!";
 
-    VELOKEY_REQUIRE_EQ(typeParagraph(cfg, pure_ascii_input), expected,
+    VILOKEY_REQUIRE_EQ(typeParagraph(cfg, pure_ascii_input), expected,
                      "Domain 4: E-commerce, currency & bilingual English");
     std::cout << "  [OK] Domain 4: E-commerce, currency (đ), emails, URLs & bilingual English\n";
 }
@@ -185,7 +185,7 @@ void testDomain5LatexAndMarkdownTechnicalDocs() {
         "```\n"
         "Sau khối code, ta tiếp tục gõ Tiếng Việt bình thường với CSS .row và .car!";
 
-    VELOKEY_REQUIRE_EQ(typeParagraph(cfg, pure_ascii_input), expected,
+    VILOKEY_REQUIRE_EQ(typeParagraph(cfg, pure_ascii_input), expected,
                      "Domain 5: LaTeX & Markdown fenced blocks");
     std::cout << "  [OK] Domain 5: LaTeX commands, CSS selectors & Markdown fenced code blocks\n";
 }
@@ -212,7 +212,7 @@ void testDomain6CasualChatWithMacrosAndForeignOnsets() {
         "...đi thôi mọi người! Cuối tuần vui zẻ nha, zậy là OK rồi!\n"
         "Không sao đâu, trên discord gõ bình thường mà, bay từ TP. Hồ Chí Minh -> Hà Nội vẫn được!";
 
-    VELOKEY_REQUIRE_EQ(typeParagraph(cfg, input), expected,
+    VILOKEY_REQUIRE_EQ(typeParagraph(cfg, input), expected,
                      "Domain 6: Casual Discord chat with Smart-Case macros & z/f/j/w");
     std::cout << "  [OK] Domain 6: Casual chat with Smart-Case macros, ellipsis & z/f/j/w onsets\n";
 }

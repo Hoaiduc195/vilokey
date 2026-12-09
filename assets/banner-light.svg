@@ -34,7 +34,7 @@
   <!-- Outer Hero Card -->
   <rect x="2" y="2" width="956" height="228" rx="22" fill="url(#bl-card)" stroke="#E2E8F0" stroke-width="1.5"/>
 
-  <!-- Left: Sculpted VeloKey Keycap Emblem -->
+  <!-- Left: Sculpted ViloKey Keycap Emblem -->
   <g transform="translate(30, 26) scale(0.35)">
     <rect x="44" y="38" width="424" height="432" rx="96" fill="url(#bl-key-base)" stroke="#4B5563" stroke-width="4" stroke-opacity="0.6"/>
     <rect x="86" y="68" width="340" height="340" rx="68" fill="url(#bl-key-top)" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="4"/>
@@ -49,9 +49,9 @@
 
   <!-- Center: Brand Wordmark & Value Proposition -->
   <rect x="228" y="34" width="136" height="24" rx="12" fill="#FFE4E6" stroke="#FDA4AF"/>
-  <text x="296" y="50" text-anchor="middle" font-family="JetBrains Mono, Fira Code, monospace" font-size="12" font-weight="700" fill="#BE123C">fcitx5-velokey</text>
+  <text x="296" y="50" text-anchor="middle" font-family="JetBrains Mono, Fira Code, monospace" font-size="12" font-weight="700" fill="#BE123C">vilokey · fcitx5</text>
 
-  <text x="226" y="110" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.2" fill="#0F172A">Velo<tspan fill="#E11D48">Key</tspan></text>
+  <text x="226" y="110" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.2" fill="#0F172A">Vilo<tspan fill="#E11D48">Key</tspan></text>
 
   <text x="228" y="143" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15" font-weight="500" fill="#475569">Windows-identical Zero-Preedit Vietnamese Input Method for Fcitx5</text>
 

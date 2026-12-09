@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#define VELOKEY_REQUIRE(expr)                                                  \
+#define VILOKEY_REQUIRE(expr)                                                  \
     do {                                                                     \
         if (!(expr)) {                                                       \
             std::cerr << "REQUIRE FAILED at " << __FILE__ << ":" << __LINE__ \
@@ -14,7 +14,7 @@
         }                                                                    \
     } while (0)
 
-using namespace velokey;
+using namespace vilokey;
 
 namespace {
 
@@ -61,8 +61,8 @@ std::string simulate(VnEngine& engine, const std::string& keys) {
         if (!res.handled) {
             screen.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
         } else {
-            VELOKEY_REQUIRE(res.delete_count <= screen.size());
-            VELOKEY_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
+            VILOKEY_REQUIRE(res.delete_count <= screen.size());
+            VILOKEY_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
             screen.resize(screen.size() - res.delete_count);
             screen.append(utf8ToUtf32(res.commit_text));
         }
@@ -114,7 +114,7 @@ std::string buildExpectedSyllable(const std::u32string& onset,
 
     size_t target_idx = nuc_offset + target_in_nuc;
     int b = baseIndexOf(w[target_idx]);
-    VELOKEY_REQUIRE(b >= 0);
+    VILOKEY_REQUIRE(b >= 0);
     w[target_idx] = kVowelTable[static_cast<size_t>(b)][static_cast<size_t>(tone)];
     return utf32ToUtf8(w);
 }
@@ -159,7 +159,7 @@ std::string buildKeystrokes(const std::u32string& onset,
     } else {
         for (char32_t v : nuc) {
             int b = baseIndexOf(v);
-            VELOKEY_REQUIRE(b >= 0);
+            VILOKEY_REQUIRE(b >= 0);
             if (b == 0) keys += "a";
             else if (b == 1) keys += (method == InputMethod::Telex) ? "aw" : "a8";
             else if (b == 2) keys += (method == InputMethod::Telex) ? "aa" : "a6";
@@ -306,15 +306,15 @@ int main() {
 
     // Extra config mode checks: Simple Telex (standalone_w = false), strict marking, flushWordBreak
     VnEngine simple_telex({InputMethod::Telex, true, true, true, true, false, false});
-    VELOKEY_REQUIRE(simulate(simple_telex, "w ") == "w ");
-    VELOKEY_REQUIRE(simulate(simple_telex, "www.archlinux.org ") == "www.archlinux.org ");
-    VELOKEY_REQUIRE(simulate(simple_telex, "thuowng ") == "thương ");
+    VILOKEY_REQUIRE(simulate(simple_telex, "w ") == "w ");
+    VILOKEY_REQUIRE(simulate(simple_telex, "www.archlinux.org ") == "www.archlinux.org ");
+    VILOKEY_REQUIRE(simulate(simple_telex, "thuowng ") == "thương ");
 
     telex_mod.reset();
     for (char c : std::string("meet")) telex_mod.processChar(c);
-    VELOKEY_REQUIRE(telex_mod.currentWordUtf8() == "mêt");
+    VILOKEY_REQUIRE(telex_mod.currentWordUtf8() == "mêt");
     EditResult wb = telex_mod.flushWordBreak();
-    VELOKEY_REQUIRE(wb.handled && wb.delete_count == 2 && wb.commit_text == "eet");
+    VILOKEY_REQUIRE(wb.handled && wb.delete_count == 2 && wb.commit_text == "eet");
 
     if (failures > 0) {
         std::cerr << failures << " failures out of " << tested_simulations << " exhaustive syllable simulations!\n";

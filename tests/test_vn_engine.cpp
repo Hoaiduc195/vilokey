@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#define VELOKEY_REQUIRE(expr)                                                  \
+#define VILOKEY_REQUIRE(expr)                                                  \
     do {                                                                     \
         if (!(expr)) {                                                       \
             std::cerr << "REQUIRE FAILED at " << __FILE__ << ":" << __LINE__ \
@@ -17,7 +17,7 @@
         }                                                                    \
     } while (0)
 
-using namespace velokey;
+using namespace vilokey;
 
 static std::string simulateTyping(VnEngine& engine, const std::string& keys) {
     engine.reset();
@@ -35,14 +35,14 @@ static std::string simulateTyping(VnEngine& engine, const std::string& keys) {
             if (res.delete_count > screen.size()) {
                 std::cerr << "FATAL: delete_count (" << res.delete_count
                           << ") > screen.size() (" << screen.size() << ") on keys=\"" << keys << "\"\n";
-                VELOKEY_REQUIRE(false);
+                VILOKEY_REQUIRE(false);
             }
             std::u32string actual_suffix = screen.substr(screen.size() - res.delete_count);
             if (actual_suffix != res.deleted_text) {
                 std::cerr << "FATAL: deleted_text mismatch on keys=\"" << keys
                           << "\" actual_suffix=\"" << utf32ToUtf8(actual_suffix)
                           << "\" expected_deleted=\"" << utf32ToUtf8(res.deleted_text) << "\"\n";
-                VELOKEY_REQUIRE(false);
+                VILOKEY_REQUIRE(false);
             }
             screen.resize(screen.size() - res.delete_count);
             std::u32string ins = utf8ToUtf32(res.commit_text);
@@ -321,9 +321,9 @@ static void testMixedRealWorldSentences() {
 
     check(
         telex,
-        "Chaof muwngf banj ddeens vowis Arch Linux! Booj gox tieengs Vieetj fcitx5-velokey "
+        "Chaof muwngf banj ddeens vowis Arch Linux! Booj gox tieengs Vieetj fcitx5-vilokey "
         "hoatj ddoongj muwowtj maf treen Hyprland, Wayland, Chrome, Discord vaf VS Code.",
-        "Chào mừng bạn đến với Arch Linux! Bộ gõ tiếng Việt fcitx5-velokey "
+        "Chào mừng bạn đến với Arch Linux! Bộ gõ tiếng Việt fcitx5-vilokey "
         "hoạt động mượt mà trên Hyprland, Wayland, Chrome, Discord và VS Code.",
         "sentence-1");
 
@@ -379,7 +379,7 @@ static void testFuzzInvariants() {
             }
             std::string out = simulateTyping(eng, seq);
             // Round-trip UTF-8 <-> UTF-32 integrity check
-            VELOKEY_REQUIRE(utf32ToUtf8(utf8ToUtf32(out)) == out);
+            VILOKEY_REQUIRE(utf32ToUtf8(utf8ToUtf32(out)) == out);
         }
     }
 }

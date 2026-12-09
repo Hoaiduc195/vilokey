@@ -1,4 +1,4 @@
-#include "velokey.h"
+#include "vilokey.h"
 
 #include <fcitx-utils/key.h>
 #include <fcitx-utils/keysym.h>
@@ -15,7 +15,7 @@
 #include <cstdlib>
 #include <string_view>
 
-namespace velokey {
+namespace vilokey {
 
 namespace {
 
@@ -104,7 +104,7 @@ void clearAnyResidualPreedit(fcitx::InputContext* ic) {
 
 } // namespace
 
-void VeloKeyState::flushPendingCommit(fcitx::InputContext* ic) {
+void ViloKeyState::flushPendingCommit(fcitx::InputContext* ic) {
     if (pending_timer_) {
         pending_timer_.reset();
     }
@@ -117,22 +117,22 @@ void VeloKeyState::flushPendingCommit(fcitx::InputContext* ic) {
     }
 }
 
-void VeloKeyState::cancelPendingCommit() {
+void ViloKeyState::cancelPendingCommit() {
     pending_timer_.reset();
     pending_commit_.clear();
 }
 
-VeloKeyEngine::VeloKeyEngine(fcitx::Instance* instance)
+ViloKeyEngine::ViloKeyEngine(fcitx::Instance* instance)
     : instance_(instance),
       factory_([this](fcitx::InputContext& ic) {
-          return new VeloKeyState(makeEngineConfig(), isDefaultEnglishApp(&ic));
+          return new ViloKeyState(makeEngineConfig(), isDefaultEnglishApp(&ic));
       }) {
     reloadConfig();
-    instance_->inputContextManager().registerProperty("velokeyState", &factory_);
+    instance_->inputContextManager().registerProperty("vilokeyState", &factory_);
     initTrayActions();
 }
 
-EngineConfig VeloKeyEngine::makeEngineConfig() const {
+EngineConfig ViloKeyEngine::makeEngineConfig() const {
     EngineConfig cfg;
     cfg.method = *config_.inputMethod;
     cfg.modern_tone = *config_.modernTone;
@@ -176,7 +176,7 @@ EngineConfig VeloKeyEngine::makeEngineConfig() const {
     return cfg;
 }
 
-void VeloKeyEngine::propagateConfigToContexts() {
+void ViloKeyEngine::propagateConfigToContexts() {
     EngineConfig cfg = makeEngineConfig();
     instance_->inputContextManager().foreach([&cfg, this](fcitx::InputContext* ic) {
         if (auto* st = ic->propertyFor(&factory_)) {
@@ -187,15 +187,15 @@ void VeloKeyEngine::propagateConfigToContexts() {
     });
 }
 
-void VeloKeyEngine::initTrayActions() {
+void ViloKeyEngine::initTrayActions() {
     auto* ui = &instance_->userInterfaceManager();
 
-    ui->registerAction("velokey-menu", &rootMenuAction_);
-    ui->registerAction("velokey-toggle-vn-en", &toggleSubModeAction_);
-    ui->registerAction("velokey-toggle-method", &toggleMethodAction_);
-    ui->registerAction("velokey-toggle-modern-tone", &toggleModernToneAction_);
-    ui->registerAction("velokey-toggle-auto-restore", &toggleAutoRestoreAction_);
-    ui->registerAction("velokey-toggle-macro", &toggleMacroAction_);
+    ui->registerAction("vilokey-menu", &rootMenuAction_);
+    ui->registerAction("vilokey-toggle-vn-en", &toggleSubModeAction_);
+    ui->registerAction("vilokey-toggle-method", &toggleMethodAction_);
+    ui->registerAction("vilokey-toggle-modern-tone", &toggleModernToneAction_);
+    ui->registerAction("vilokey-toggle-auto-restore", &toggleAutoRestoreAction_);
+    ui->registerAction("vilokey-toggle-macro", &toggleMacroAction_);
 
     toggleModernToneAction_.setCheckable(true);
     toggleAutoRestoreAction_.setCheckable(true);
@@ -225,7 +225,7 @@ void VeloKeyEngine::initTrayActions() {
                                    ? InputMethod::Vni
                                    : InputMethod::Telex;
             config_.inputMethod.setValue(next);
-            fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
+            fcitx::safeSaveAsIni(config_, "conf/vilokey.conf");
             propagateConfigToContexts();
             if (ic) {
                 instance_->userInterfaceManager().update(
@@ -236,37 +236,37 @@ void VeloKeyEngine::initTrayActions() {
     signalConns_.push_back(toggleModernToneAction_.connect<fcitx::SimpleAction::Activated>(
         [this](fcitx::InputContext*) {
             config_.modernTone.setValue(!*config_.modernTone);
-            fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
+            fcitx::safeSaveAsIni(config_, "conf/vilokey.conf");
             propagateConfigToContexts();
         }));
 
     signalConns_.push_back(toggleAutoRestoreAction_.connect<fcitx::SimpleAction::Activated>(
         [this](fcitx::InputContext*) {
             config_.autoRestore.setValue(!*config_.autoRestore);
-            fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
+            fcitx::safeSaveAsIni(config_, "conf/vilokey.conf");
             propagateConfigToContexts();
         }));
 
     signalConns_.push_back(toggleMacroAction_.connect<fcitx::SimpleAction::Activated>(
         [this](fcitx::InputContext*) {
             config_.enableMacro.setValue(!*config_.enableMacro);
-            fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
+            fcitx::safeSaveAsIni(config_, "conf/vilokey.conf");
             propagateConfigToContexts();
         }));
 
     syncTrayActions(nullptr);
 }
 
-void VeloKeyEngine::syncTrayActions(fcitx::InputContext* ic) {
+void ViloKeyEngine::syncTrayActions(fcitx::InputContext* ic) {
     bool is_en = ic ? isEffectiveEnglishMode(ic) : false;
     bool is_vni = (*config_.inputMethod == InputMethod::Vni);
 
-    rootMenuAction_.setIcon(is_en ? "fcitx-velokey-en" : "fcitx-velokey");
+    rootMenuAction_.setIcon(is_en ? "fcitx-vilokey-en" : "fcitx-vilokey");
     rootMenuAction_.setShortText(
-        is_en ? _("VeloKey: English (EN)")
-              : (is_vni ? _("VeloKey: Tiếng Việt (VNI)") : _("VeloKey: Tiếng Việt (Telex)")));
+        is_en ? _("ViloKey: English (EN)")
+              : (is_vni ? _("ViloKey: Tiếng Việt (VNI)") : _("ViloKey: Tiếng Việt (Telex)")));
 
-    toggleSubModeAction_.setIcon(is_en ? "fcitx-velokey-en" : "fcitx-velokey");
+    toggleSubModeAction_.setIcon(is_en ? "fcitx-vilokey-en" : "fcitx-vilokey");
     toggleSubModeAction_.setShortText(
         is_en ? _("Chế độ cửa sổ: Tiếng Anh -> Bấm để bật Tiếng Việt")
               : _("Chế độ cửa sổ: Tiếng Việt -> Bấm để tạm sang Tiếng Anh"));
@@ -294,17 +294,17 @@ void VeloKeyEngine::syncTrayActions(fcitx::InputContext* ic) {
     }
 }
 
-void VeloKeyEngine::reloadConfig() {
-    fcitx::readAsIni(config_, "conf/velokey.conf");
+void ViloKeyEngine::reloadConfig() {
+    fcitx::readAsIni(config_, "conf/vilokey.conf");
 }
 
-void VeloKeyEngine::setConfig(const fcitx::RawConfig& config) {
+void ViloKeyEngine::setConfig(const fcitx::RawConfig& config) {
     config_.load(config, true);
-    fcitx::safeSaveAsIni(config_, "conf/velokey.conf");
+    fcitx::safeSaveAsIni(config_, "conf/vilokey.conf");
     propagateConfigToContexts();
 }
 
-bool VeloKeyEngine::isExcludedApp(fcitx::InputContext* ic) const {
+bool ViloKeyEngine::isExcludedApp(fcitx::InputContext* ic) const {
     if (!ic) return false;
     std::string prog = toLowerAscii(ic->program());
     if (prog.empty()) return false;
@@ -323,7 +323,7 @@ bool VeloKeyEngine::isExcludedApp(fcitx::InputContext* ic) const {
     return false;
 }
 
-bool VeloKeyEngine::isDefaultEnglishApp(fcitx::InputContext* ic) const {
+bool ViloKeyEngine::isDefaultEnglishApp(fcitx::InputContext* ic) const {
     if (!ic) return false;
     std::string prog = toLowerAscii(ic->program());
     if (prog.empty()) return false;
@@ -339,7 +339,7 @@ bool VeloKeyEngine::isDefaultEnglishApp(fcitx::InputContext* ic) const {
     return false;
 }
 
-bool VeloKeyEngine::isEffectiveEnglishMode(fcitx::InputContext* ic) const {
+bool ViloKeyEngine::isEffectiveEnglishMode(fcitx::InputContext* ic) const {
     if (!ic) return false;
     if (isExcludedApp(ic)) return true;
     if (auto* st = ic->propertyFor(&factory_)) {
@@ -348,7 +348,7 @@ bool VeloKeyEngine::isEffectiveEnglishMode(fcitx::InputContext* ic) const {
     return false;
 }
 
-std::string VeloKeyEngine::subMode(const fcitx::InputMethodEntry&,
+std::string ViloKeyEngine::subMode(const fcitx::InputMethodEntry&,
                                  fcitx::InputContext& ic) {
     if (isEffectiveEnglishMode(&ic)) {
         return _("English (Bypass)");
@@ -357,17 +357,17 @@ std::string VeloKeyEngine::subMode(const fcitx::InputMethodEntry&,
                                                       : _("Tiếng Việt (Telex)");
 }
 
-std::string VeloKeyEngine::subModeIconImpl(const fcitx::InputMethodEntry&,
+std::string ViloKeyEngine::subModeIconImpl(const fcitx::InputMethodEntry&,
                                          fcitx::InputContext& ic) {
-    return isEffectiveEnglishMode(&ic) ? "fcitx-velokey-en" : "fcitx-velokey";
+    return isEffectiveEnglishMode(&ic) ? "fcitx-vilokey-en" : "fcitx-vilokey";
 }
 
-std::string VeloKeyEngine::subModeLabelImpl(const fcitx::InputMethodEntry&,
+std::string ViloKeyEngine::subModeLabelImpl(const fcitx::InputMethodEntry&,
                                           fcitx::InputContext& ic) {
     return isEffectiveEnglishMode(&ic) ? "EN" : "VN";
 }
 
-bool VeloKeyEngine::canSafelyUseSurroundingText(fcitx::InputContext* ic,
+bool ViloKeyEngine::canSafelyUseSurroundingText(fcitx::InputContext* ic,
                                               const EditResult& res) const {
     if (!ic) return false;
     auto flags = ic->capabilityFlags();
@@ -408,7 +408,7 @@ bool VeloKeyEngine::canSafelyUseSurroundingText(fcitx::InputContext* ic,
     return true;
 }
 
-void VeloKeyEngine::activate(const fcitx::InputMethodEntry&,
+void ViloKeyEngine::activate(const fcitx::InputMethodEntry&,
                            fcitx::InputContextEvent& event) {
     auto* ic = event.inputContext();
     clearAnyResidualPreedit(ic);
@@ -421,7 +421,7 @@ void VeloKeyEngine::activate(const fcitx::InputMethodEntry&,
     ic->statusArea().addAction(fcitx::StatusGroup::InputMethod, &rootMenuAction_);
 }
 
-void VeloKeyEngine::deactivate(const fcitx::InputMethodEntry&,
+void ViloKeyEngine::deactivate(const fcitx::InputMethodEntry&,
                               fcitx::InputContextEvent& event) {
     auto* ic = event.inputContext();
     if (auto* st = ic->propertyFor(&factory_)) {
@@ -431,7 +431,7 @@ void VeloKeyEngine::deactivate(const fcitx::InputMethodEntry&,
     clearAnyResidualPreedit(ic);
 }
 
-void VeloKeyEngine::reset(const fcitx::InputMethodEntry&,
+void ViloKeyEngine::reset(const fcitx::InputMethodEntry&,
                          fcitx::InputContextEvent& event) {
     auto* ic = event.inputContext();
     if (auto* st = ic->propertyFor(&factory_)) {
@@ -440,8 +440,8 @@ void VeloKeyEngine::reset(const fcitx::InputMethodEntry&,
     }
 }
 
-void VeloKeyEngine::applyEdit(fcitx::InputContext* ic,
-                            VeloKeyState* state,
+void ViloKeyEngine::applyEdit(fcitx::InputContext* ic,
+                            ViloKeyState* state,
                             const EditResult& res) {
     if (!res.handled) return;
 
@@ -506,7 +506,7 @@ void VeloKeyEngine::applyEdit(fcitx::InputContext* ic,
     }
 }
 
-void VeloKeyEngine::keyEvent(const fcitx::InputMethodEntry&,
+void ViloKeyEngine::keyEvent(const fcitx::InputMethodEntry&,
                            fcitx::KeyEvent& keyEvent) {
     fcitx::InputContext* ic = keyEvent.inputContext();
     auto* state = ic->propertyFor(&factory_);
@@ -639,6 +639,6 @@ void VeloKeyEngine::keyEvent(const fcitx::InputMethodEntry&,
     }
 }
 
-} // namespace velokey
+} // namespace vilokey
 
-FCITX_ADDON_FACTORY(velokey::VeloKeyFactory)
+FCITX_ADDON_FACTORY(vilokey::ViloKeyFactory)

@@ -1,6 +1,6 @@
-# Contributing to VeloKey (`fcitx5-velokey`)
+# Contributing to ViloKey (`fcitx5-vilokey`)
 
-Thank you for your interest in contributing to **VeloKey**! Our goal is to make Vietnamese typing on Linux (Wayland & X11) feel every bit as instantaneous, predictable, and effortless as **UniKey / EVKey on Windows** — while adding first-class bilingual ergonomics for software engineers.
+Thank you for your interest in contributing to **ViloKey**! Our goal is to make Vietnamese typing on Linux (Wayland & X11) feel every bit as instantaneous, predictable, and effortless as **UniKey / EVKey on Windows** — while adding first-class bilingual ergonomics for software engineers.
 
 ---
 
@@ -8,11 +8,11 @@ Thank you for your interest in contributing to **VeloKey**! Our goal is to make 
 
 | Path | Responsibility |
 | :--- | :--- |
-| `src/vn_engine.h`, `src/vn_engine.cpp` | Pure C++20 linguistic & state-machine core (`velokey::VnEngine`). Zero Fcitx5 / OS dependencies, `constexpr` O(1) vowel decode LUT (`3.34M keys/sec`), RFC 3629 UTF-8 codec, phonology validator, Bilingual Code-Smart Auto-Restore, and Smart-Case `ukmacro.txt` parser. |
-| `src/velokey.h`, `src/velokey.cpp` | Fcitx5 `InputMethodEngineV2` addon (`libvelokey.so`). Hybrid `SurroundingText` verification + XKB hardware-keycode `22` `FakeBackspace` fallback, JetBrains/Omnibox/Electron quirk handling, per-window `VN`/`EN` sub-modes, `StatusArea` tray menu, and Steam/Proton/Wine `WASD` bypass. |
-| `src/velokey_sim.cpp` | Standalone CLI keystroke simulator (`velokey-sim`) linked only against `vn_engine`. |
-| `scripts/velokey-ctl.sh` | Runtime controller, Telex/VNI hot-switcher, `ukmacro.txt` manager, Waybar JSON emitter (`RTMIN+8`), and config backup/restore CLI. |
-| `scripts/velokey-doctor.sh` | Automated Arch Linux environment, Wayland/X11, KDE/Hyprland/Electron, macro syntax, and Vietnamese font diagnostics tool. |
+| `src/vn_engine.h`, `src/vn_engine.cpp` | Pure C++20 linguistic & state-machine core (`vilokey::VnEngine`). Zero Fcitx5 / OS dependencies, `constexpr` O(1) vowel decode LUT (`3.34M keys/sec`), RFC 3629 UTF-8 codec, phonology validator, Bilingual Code-Smart Auto-Restore, and Smart-Case `ukmacro.txt` parser. |
+| `src/vilokey.h`, `src/vilokey.cpp` | Fcitx5 `InputMethodEngineV2` addon (`libvilokey.so`). Hybrid `SurroundingText` verification + XKB hardware-keycode `22` `FakeBackspace` fallback, JetBrains/Omnibox/Electron quirk handling, per-window `VN`/`EN` sub-modes, `StatusArea` tray menu, and Steam/Proton/Wine `WASD` bypass. |
+| `src/vilokey_sim.cpp` | Standalone CLI keystroke simulator (`vilokey-sim`) linked only against `vn_engine`. |
+| `scripts/vilokey-ctl.sh` | Runtime controller, Telex/VNI hot-switcher, `ukmacro.txt` manager, Waybar JSON emitter (`RTMIN+8`), and config backup/restore CLI. |
+| `scripts/vilokey-doctor.sh` | Automated Arch Linux environment, Wayland/X11, KDE/Hyprland/Electron, macro syntax, and Vietnamese font diagnostics tool. |
 | `arch/PKGBUILD`, `arch/.SRCINFO` | Native Arch Linux / AUR package build & metadata. |
 | `tests/` | 9 automated test suites covering unit, exhaustive 55,518 syllables, 2M-op differential invariants, 6-domain bilingual prose/code, CLI tools, multi-threading, benchmarks, and live `fcitx::Instance` runtime integration. |
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# velokey-doctor: Self-diagnostic & troubleshooting tool for fcitx5-velokey on Arch Linux
+# vilokey-doctor: Self-diagnostic & troubleshooting tool for fcitx5-vilokey on Arch Linux
 set -u
 
 GREEN='\033[0;32m'
@@ -16,7 +16,7 @@ pass() { printf "${GREEN}[OK]${NC}   %s\n" "$1"; ((ok_count++)) || true; }
 warn() { printf "${YELLOW}[WARN]${NC} %s\n" "$1"; ((warn_count++)) || true; }
 fail() { printf "${RED}[FAIL]${NC} %s\n" "$1"; ((fail_count++)) || true; }
 
-printf "${BOLD}=== Kiểm tra hệ thống fcitx5-velokey (VeloKey Doctor) ===${NC}\n\n"
+printf "${BOLD}=== Kiểm tra hệ thống fcitx5-vilokey (ViloKey Doctor) ===${NC}\n\n"
 
 # 1. Check fcitx5 binary
 if command -v fcitx5 >/dev/null 2>&1; then
@@ -25,37 +25,37 @@ else
     fail "Chưa cài đặt fcitx5 -> Chạy: sudo pacman -S fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-qt"
 fi
 
-# 2. Check libvelokey.so
-PREFIX_ROOT="${VELOKEY_PREFIX:-/usr}"
+# 2. Check libvilokey.so
+PREFIX_ROOT="${VILOKEY_PREFIX:-/usr}"
 addon_found=""
-for p in "${PREFIX_ROOT}/lib/fcitx5/libvelokey.so" "${PREFIX_ROOT}/lib64/fcitx5/libvelokey.so" /usr/lib/fcitx5/libvelokey.so /usr/lib64/fcitx5/libvelokey.so /usr/local/lib/fcitx5/libvelokey.so; do
+for p in "${PREFIX_ROOT}/lib/fcitx5/libvilokey.so" "${PREFIX_ROOT}/lib64/fcitx5/libvilokey.so" /usr/lib/fcitx5/libvilokey.so /usr/lib64/fcitx5/libvilokey.so /usr/local/lib/fcitx5/libvilokey.so; do
     if [[ -f "$p" ]]; then
         addon_found="$p"
         break
     fi
 done
 if [[ -n "${addon_found}" ]]; then
-    pass "Thư viện addon VeloKey: ${addon_found}"
+    pass "Thư viện addon ViloKey: ${addon_found}"
 else
-    fail "Không tìm thấy libvelokey.so trong /usr/lib/fcitx5 -> Hãy chạy ./install-arch.sh"
+    fail "Không tìm thấy libvilokey.so trong /usr/lib/fcitx5 -> Hãy chạy ./install-arch.sh"
 fi
 
 # 3. Check Fcitx5 addon & inputmethod descriptors
-if [[ -f "${PREFIX_ROOT}/share/fcitx5/addon/velokey.conf" && -f "${PREFIX_ROOT}/share/fcitx5/inputmethod/velokey.conf" ]]; then
-    pass "File cấu hình addon & inputmethod của VeloKey đầy đủ"
+if [[ -f "${PREFIX_ROOT}/share/fcitx5/addon/vilokey.conf" && -f "${PREFIX_ROOT}/share/fcitx5/inputmethod/vilokey.conf" ]]; then
+    pass "File cấu hình addon & inputmethod của ViloKey đầy đủ"
 else
-    fail "Thiếu ${PREFIX_ROOT}/share/fcitx5/{addon,inputmethod}/velokey.conf"
+    fail "Thiếu ${PREFIX_ROOT}/share/fcitx5/{addon,inputmethod}/vilokey.conf"
 fi
 
 # 4. Check icons (VN crimson + EN blue badges)
 icon_dir="${PREFIX_ROOT}/share/icons/hicolor/scalable/apps"
-if [[ -f "${icon_dir}/fcitx-velokey.svg" && \
-      -f "${icon_dir}/org.fcitx.Fcitx5.fcitx-velokey.svg" && \
-      -f "${icon_dir}/fcitx-velokey-en.svg" && \
-      -f "${icon_dir}/org.fcitx.Fcitx5.fcitx-velokey-en.svg" ]]; then
+if [[ -f "${icon_dir}/fcitx-vilokey.svg" && \
+      -f "${icon_dir}/org.fcitx.Fcitx5.fcitx-vilokey.svg" && \
+      -f "${icon_dir}/fcitx-vilokey-en.svg" && \
+      -f "${icon_dir}/org.fcitx.Fcitx5.fcitx-vilokey-en.svg" ]]; then
     pass "Bộ icon khay hệ thống (VN đỏ / EN xanh kiểu UniKey Windows) đã cài đặt"
 else
-    warn "Chưa đủ bộ icon fcitx-velokey{,-en}.svg trong ${icon_dir}"
+    warn "Chưa đủ bộ icon fcitx-vilokey{,-en}.svg trong ${icon_dir}"
 fi
 
 # 5. Check Arch frontend modules (fcitx5-gtk / fcitx5-qt) if pacman exists
@@ -79,10 +79,10 @@ fi
 # 7. Check user profile (~/.config/fcitx5/profile)
 profile_file="${XDG_CONFIG_HOME:-$HOME/.config}/fcitx5/profile"
 if [[ -f "${profile_file}" ]]; then
-    if grep -q "Name=velokey" "${profile_file}"; then
-        pass "Bộ gõ 'velokey' đã được kích hoạt trong ${profile_file}"
+    if grep -q "Name=vilokey" "${profile_file}"; then
+        pass "Bộ gõ 'vilokey' đã được kích hoạt trong ${profile_file}"
     else
-        warn "Bộ gõ 'velokey' chưa có trong ${profile_file} -> Chạy scripts/setup-arch.sh hoặc thêm trong fcitx5-configtool"
+        warn "Bộ gõ 'vilokey' chưa có trong ${profile_file} -> Chạy scripts/setup-arch.sh hoặc thêm trong fcitx5-configtool"
     fi
 else
     warn "Chưa có file ${profile_file} -> Chạy scripts/setup-arch.sh để cấu hình tự động"
@@ -143,8 +143,8 @@ if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" || -f "${cfg_home}/hypr/hyprland.con
     fi
 fi
 
-# 8c. User macro file syntax validation (~/.config/fcitx5/velokey-macros.txt)
-macro_file="${cfg_home}/fcitx5/velokey-macros.txt"
+# 8c. User macro file syntax validation (~/.config/fcitx5/vilokey-macros.txt)
+macro_file="${cfg_home}/fcitx5/vilokey-macros.txt"
 if [[ -f "${macro_file}" ]]; then
     valid_macros=0
     bad_lines=""
@@ -182,17 +182,17 @@ if command -v fc-list >/dev/null 2>&1; then
     fi
 fi
 
-# 9. Live engine self-test via velokey-sim
-if command -v velokey-sim >/dev/null 2>&1; then
-    sim_telex="$(velokey-sim 'Chaof Arch Linux!')"
-    sim_vni="$(velokey-sim --vni 'Tie6ng1 Vie6t5')"
+# 9. Live engine self-test via vilokey-sim
+if command -v vilokey-sim >/dev/null 2>&1; then
+    sim_telex="$(vilokey-sim 'Chaof Arch Linux!')"
+    sim_vni="$(vilokey-sim --vni 'Tie6ng1 Vie6t5')"
     if [[ "${sim_telex}" == "Chào Arch Linux!" && "${sim_vni}" == "Tiếng Việt" ]]; then
-        pass "Kiểm thử lõi gõ trực tiếp (velokey-sim): Telex & VNI hoạt động chuẩn xác"
+        pass "Kiểm thử lõi gõ trực tiếp (vilokey-sim): Telex & VNI hoạt động chuẩn xác"
     else
-        fail "Kết quả velokey-sim không khớp (Telex='${sim_telex}', VNI='${sim_vni}')"
+        fail "Kết quả vilokey-sim không khớp (Telex='${sim_telex}', VNI='${sim_vni}')"
     fi
 else
-    warn "Chưa tìm thấy công cụ velokey-sim trong PATH"
+    warn "Chưa tìm thấy công cụ vilokey-sim trong PATH"
 fi
 
 # 10. Check live fcitx5 daemon

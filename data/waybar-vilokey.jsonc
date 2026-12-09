@@ -1,0 +1,15 @@
+// Add "custom/vilokey" to your Waybar modules-right in ~/.config/waybar/config.jsonc
+// and include this snippet (installed at /usr/share/doc/fcitx5-vilokey/waybar-vilokey.jsonc):
+{
+    "custom/vilokey": {
+        "exec": "vilokey-ctl waybar",
+        "return-type": "json",
+        "interval": 2,
+        "signal": 8,
+        "format": "{}",
+        "tooltip": true,
+        "on-click": "vilokey-ctl toggle",
+        "on-click-right": "vilokey-ctl method toggle",
+        "on-click-middle": "fcitx5-configtool"
+    }
+}

@@ -1,35 +1,35 @@
 #!/usr/bin/env bash
-# velokey-ctl: Quick CLI controller, Telex/VNI switcher, UniKey macro manager, backup & Waybar helper
+# vilokey-ctl: Quick CLI controller, Telex/VNI switcher, UniKey macro manager, backup & Waybar helper
 set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: velokey-ctl <command> [args]
+Usage: vilokey-ctl <command> [args]
 
 Commands:
   status                         Print current input state ("VN", "EN", or "OFF")
   waybar                         Output JSON status for Waybar / Polybar custom module
-  toggle                         Toggle between Vietnamese (velokey) and English (keyboard-us)
-  vn                             Switch to Vietnamese (velokey)
+  toggle                         Toggle between Vietnamese (vilokey) and English (keyboard-us)
+  vn                             Switch to Vietnamese (vilokey)
   en                             Switch to English (keyboard-us)
   method [telex|vni|toggle|status]
                                  View or switch typing method between Telex and VNI
-  macro list                     List user macros in ~/.config/fcitx5/velokey-macros.txt
+  macro list                     List user macros in ~/.config/fcitx5/vilokey-macros.txt
   macro add <key> <expansion>    Add or update a Smart-Case macro and enable macros
   macro remove <key>             Remove a macro trigger
   macro import <ukmacro.txt>     Import a Windows UniKey / EVKey macro file
-  macro enable | disable         Enable or disable macro expansion in velokey.conf
-  backup <archive.tar.gz>        Backup Fcitx5 + VeloKey configuration & macros
-  restore <archive.tar.gz>       Restore Fcitx5 + VeloKey configuration & macros
-  sim [options] <keys>           Simulate typing through VnEngine (e.g. velokey-ctl sim "Chaof Arch!")
+  macro enable | disable         Enable or disable macro expansion in vilokey.conf
+  backup <archive.tar.gz>        Backup Fcitx5 + ViloKey configuration & macros
+  restore <archive.tar.gz>       Restore Fcitx5 + ViloKey configuration & macros
+  sim [options] <keys>           Simulate typing through VnEngine (e.g. vilokey-ctl sim "Chaof Arch!")
   restart                        Restart fcitx5 daemon cleanly
 EOF
 }
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 FCITX_DIR="${CONFIG_HOME}/fcitx5"
-CONF_FILE="${FCITX_DIR}/conf/velokey.conf"
-MACRO_FILE="${FCITX_DIR}/velokey-macros.txt"
+CONF_FILE="${FCITX_DIR}/conf/vilokey.conf"
+MACRO_FILE="${FCITX_DIR}/vilokey-macros.txt"
 
 notify_waybar() {
     if command -v pkill >/dev/null 2>&1; then
@@ -76,7 +76,7 @@ get_current_im() {
     im="$(fcitx5-remote -n 2>/dev/null || true)"
     if [[ -z "${im}" ]]; then
         echo "OFF"
-    elif [[ "${im}" == "velokey" ]]; then
+    elif [[ "${im}" == "vilokey" ]]; then
         echo "VN"
     else
         echo "EN"
@@ -102,7 +102,7 @@ case "${cmd}" in
         method="$(get_current_method)"
         case "${state}" in
             VN)
-                printf '{"text":"VN","alt":"vn","class":"vn","tooltip":"Tiếng Việt (VeloKey - %s)"}\n' "${method}"
+                printf '{"text":"VN","alt":"vn","class":"vn","tooltip":"Tiếng Việt (ViloKey - %s)"}\n' "${method}"
                 ;;
             EN)
                 printf '{"text":"EN","alt":"en","class":"en","tooltip":"English (US)"}\n'
@@ -117,12 +117,12 @@ case "${cmd}" in
         if [[ "${state}" == "VN" ]]; then
             fcitx5-remote -s keyboard-us
         else
-            fcitx5-remote -s velokey
+            fcitx5-remote -s vilokey
         fi
         notify_waybar
         ;;
     vn|vi)
-        fcitx5-remote -s velokey
+        fcitx5-remote -s vilokey
         notify_waybar
         ;;
     en|us)
@@ -172,7 +172,7 @@ case "${cmd}" in
                 shift 3 || true
                 exp="$*"
                 if [[ -z "${trig}" || -z "${exp}" ]]; then
-                    echo "Usage: velokey-ctl macro add <trigger> <expansion...>" >&2
+                    echo "Usage: vilokey-ctl macro add <trigger> <expansion...>" >&2
                     exit 1
                 fi
                 touch "${MACRO_FILE}"
@@ -187,7 +187,7 @@ case "${cmd}" in
             remove|rm|del)
                 trig="${3:-}"
                 if [[ -z "${trig}" ]]; then
-                    echo "Usage: velokey-ctl macro remove <trigger>" >&2
+                    echo "Usage: vilokey-ctl macro remove <trigger>" >&2
                     exit 1
                 fi
                 if [[ -f "${MACRO_FILE}" ]]; then
@@ -201,7 +201,7 @@ case "${cmd}" in
             import)
                 src_f="${3:-}"
                 if [[ -z "${src_f}" || ! -f "${src_f}" ]]; then
-                    echo "Usage: velokey-ctl macro import <ukmacro.txt>" >&2
+                    echo "Usage: vilokey-ctl macro import <ukmacro.txt>" >&2
                     exit 1
                 fi
                 touch "${MACRO_FILE}"
@@ -227,7 +227,7 @@ case "${cmd}" in
     backup)
         out_tar="${2:-}"
         if [[ -z "${out_tar}" ]]; then
-            echo "Usage: velokey-ctl backup <archive.tar.gz>" >&2
+            echo "Usage: vilokey-ctl backup <archive.tar.gz>" >&2
             exit 1
         fi
         mkdir -p "${FCITX_DIR}"
@@ -237,7 +237,7 @@ case "${cmd}" in
     restore)
         in_tar="${2:-}"
         if [[ -z "${in_tar}" || ! -f "${in_tar}" ]]; then
-            echo "Usage: velokey-ctl restore <archive.tar.gz>" >&2
+            echo "Usage: vilokey-ctl restore <archive.tar.gz>" >&2
             exit 1
         fi
         mkdir -p "${CONFIG_HOME}"
@@ -247,10 +247,10 @@ case "${cmd}" in
         ;;
     sim)
         shift
-        if command -v velokey-sim >/dev/null 2>&1; then
-            exec velokey-sim "$@"
+        if command -v vilokey-sim >/dev/null 2>&1; then
+            exec vilokey-sim "$@"
         else
-            echo "velokey-sim binary not found in PATH" >&2
+            echo "vilokey-sim binary not found in PATH" >&2
             exit 1
         fi
         ;;

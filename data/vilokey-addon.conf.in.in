@@ -1,10 +1,10 @@
 [Addon]
-Name=VeloKey
-Name[vi]=Bộ gõ Tiếng Việt VeloKey (Không gạch chân)
+Name=ViloKey
+Name[vi]=Bộ gõ Tiếng Việt ViloKey (Không gạch chân)
 Comment=Windows-like (UniKey/EVKey) no-preedit Vietnamese input method
 Comment[vi]=Bộ gõ Tiếng Việt kiểu Windows (UniKey/EVKey) không gạch chân
 Type=SharedLibrary
-Library=libvelokey
+Library=libvilokey
 Category=InputMethod
 Version=@PROJECT_VERSION@
 OnDemand=True

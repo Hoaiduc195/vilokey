@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace velokey {
+namespace vilokey {
 
 enum class InputMethod {
     Telex = 0,
@@ -167,4 +167,4 @@ char32_t toUpperVnChar(char32_t ch);
 bool isLowerVnChar(char32_t ch);
 bool isUpperVnChar(char32_t ch);
 
-} // namespace velokey
+} // namespace vilokey

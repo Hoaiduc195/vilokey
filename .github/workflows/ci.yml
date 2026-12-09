@@ -76,28 +76,28 @@ jobs:
         run: |
           useradd -m -G wheel builder
           echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
-          cp -a . /tmp/fcitx5-velokey
-          chown -R builder:builder /tmp/fcitx5-velokey
+          cp -a . /tmp/vilokey
+          chown -R builder:builder /tmp/vilokey
           su - builder -c '
             set -euo pipefail
-            cd /tmp/fcitx5-velokey/arch
+            cd /tmp/vilokey/arch
             diff -u .SRCINFO <(makepkg --printsrcinfo)
             makepkg -s --noconfirm
           '
-          pacman -U --noconfirm /tmp/fcitx5-velokey/arch/fcitx5-velokey-*.pkg.tar.*
+          pacman -U --noconfirm /tmp/vilokey/arch/fcitx5-vilokey-*.pkg.tar.*
 
-      - name: Verify ABI Symbol Hygiene & Run velokey-doctor
+      - name: Verify ABI Symbol Hygiene & Run vilokey-doctor
         run: |
-          nm -D --defined-only /usr/lib/fcitx5/libvelokey.so
-          nm -D --defined-only /usr/lib/fcitx5/libvelokey.so | grep -qE ' T fcitx_addon_factory_instance$'
-          if nm -D --defined-only /usr/lib/fcitx5/libvelokey.so | grep -q '_ZN7velokey'; then
-            echo "Leaked internal velokey:: symbol!" >&2
+          nm -D --defined-only /usr/lib/fcitx5/libvilokey.so
+          nm -D --defined-only /usr/lib/fcitx5/libvilokey.so | grep -qE ' T fcitx_addon_factory_instance$'
+          if nm -D --defined-only /usr/lib/fcitx5/libvilokey.so | grep -q '_ZN7vilokey'; then
+            echo "Leaked internal vilokey:: symbol!" >&2
             exit 1
           fi
           su - builder -c '
             set -euo pipefail
             mkdir -p ~/.config/fcitx5
-            printf "[Groups/0/Items/0]\nName=velokey\n" > ~/.config/fcitx5/profile
-            velokey-ctl macro import /usr/share/doc/fcitx5-velokey/velokey-macros.sample.txt
-            XMODIFIERS=@im=fcitx velokey-doctor
+            printf "[Groups/0/Items/0]\nName=vilokey\n" > ~/.config/fcitx5/profile
+            vilokey-ctl macro import /usr/share/doc/fcitx5-vilokey/vilokey-macros.sample.txt
+            XMODIFIERS=@im=fcitx vilokey-doctor
           '

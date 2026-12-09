@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-namespace velokey {
+namespace vilokey {
 
 enum class OutputMode {
     Auto = 0,
@@ -37,7 +37,7 @@ FCITX_CONFIG_ENUM_NAME_WITH_I18N(
     N_("SurroundingText Always"));
 
 FCITX_CONFIGURATION(
-    VeloKeyConfig,
+    ViloKeyConfig,
     fcitx::OptionWithAnnotation<InputMethod, InputMethodI18NAnnotation> inputMethod{
         this, "InputMethod", _("Input Method (Kiểu gõ)"), InputMethod::Telex};
     fcitx::Option<bool> modernTone{
@@ -84,7 +84,7 @@ FCITX_CONFIGURATION(
         this,
         "MacroFilePath",
         _("UniKey/EVKey Macro File Path (supports Windows ukmacro.txt format)"),
-        "~/.config/fcitx5/velokey-macros.txt"};
+        "~/.config/fcitx5/vilokey-macros.txt"};
     fcitx::Option<fcitx::KeyList> restoreWordKeys{
         this,
         "RestoreWordKeys",
@@ -119,9 +119,9 @@ FCITX_CONFIGURATION(
         _("Excluded Applications (substring or * wildcard, e.g. cs2, *craft*)"),
         {}};);
 
-class VeloKeyState : public fcitx::InputContextProperty {
+class ViloKeyState : public fcitx::InputContextProperty {
 public:
-    explicit VeloKeyState(const EngineConfig& cfg, bool english_submode = false)
+    explicit ViloKeyState(const EngineConfig& cfg, bool english_submode = false)
         : engine_(cfg), english_submode_(english_submode) {}
 
     VnEngine& engine() { return engine_; }
@@ -161,9 +161,9 @@ private:
     std::unique_ptr<fcitx::EventSourceTime> pending_timer_;
 };
 
-class VeloKeyEngine final : public fcitx::InputMethodEngineV2 {
+class ViloKeyEngine final : public fcitx::InputMethodEngineV2 {
 public:
-    explicit VeloKeyEngine(fcitx::Instance* instance);
+    explicit ViloKeyEngine(fcitx::Instance* instance);
 
     void activate(const fcitx::InputMethodEntry& entry,
                   fcitx::InputContextEvent& event) override;
@@ -187,8 +187,8 @@ public:
 
 private:
     fcitx::Instance* instance_;
-    VeloKeyConfig config_;
-    fcitx::FactoryFor<VeloKeyState> factory_;
+    ViloKeyConfig config_;
+    fcitx::FactoryFor<ViloKeyState> factory_;
 
     // Windows UniKey/EVKey-style system tray quick-toggle menu actions
     fcitx::SimpleAction rootMenuAction_;
@@ -208,17 +208,17 @@ private:
     bool isDefaultEnglishApp(fcitx::InputContext* ic) const;
     bool isEffectiveEnglishMode(fcitx::InputContext* ic) const;
     bool canSafelyUseSurroundingText(fcitx::InputContext* ic, const EditResult& res) const;
-    void applyEdit(fcitx::InputContext* ic, VeloKeyState* state, const EditResult& res);
+    void applyEdit(fcitx::InputContext* ic, ViloKeyState* state, const EditResult& res);
 };
 
-class VeloKeyFactory final : public fcitx::AddonFactory {
+class ViloKeyFactory final : public fcitx::AddonFactory {
 public:
     fcitx::AddonInstance* create(fcitx::AddonManager* manager) override {
         if (!manager || !manager->instance()) {
             return nullptr;
         }
-        return new VeloKeyEngine(manager->instance());
+        return new ViloKeyEngine(manager->instance());
     }
 };
 
-} // namespace velokey
+} // namespace vilokey

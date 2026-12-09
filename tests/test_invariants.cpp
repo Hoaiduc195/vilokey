@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#define VELOKEY_REQUIRE(expr)                                                                        \
+#define VILOKEY_REQUIRE(expr)                                                                        \
     do {                                                                                           \
         if (!(expr)) {                                                                             \
             std::cerr << "[INVARIANT FAIL] " << __FILE__ << ":" << __LINE__ << " (" << #expr       \
@@ -19,7 +19,7 @@
 
 namespace {
 
-using namespace velokey;
+using namespace vilokey;
 
 bool isStrictRfc3629Utf8(std::string_view s) {
     size_t i = 0;
@@ -71,11 +71,11 @@ std::string runKeys(const EngineConfig& cfg, std::string_view keys) {
         if (!res.handled) {
             screen.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
         } else {
-            VELOKEY_REQUIRE(res.deleted_text.size() == res.delete_count);
-            VELOKEY_REQUIRE(res.delete_count <= screen.size());
-            VELOKEY_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
+            VILOKEY_REQUIRE(res.deleted_text.size() == res.delete_count);
+            VILOKEY_REQUIRE(res.delete_count <= screen.size());
+            VILOKEY_REQUIRE(screen.substr(screen.size() - res.delete_count) == res.deleted_text);
             screen.resize(screen.size() - res.delete_count);
-            VELOKEY_REQUIRE(isStrictRfc3629Utf8(res.commit_text));
+            VILOKEY_REQUIRE(isStrictRfc3629Utf8(res.commit_text));
             screen.append(utf8ToUtf32(res.commit_text));
         }
     }
@@ -89,12 +89,12 @@ void testExhaustiveUnicodeCodecRoundTrip() {
         if (cp >= 0xD800 && cp <= 0xDFFF) continue;
         single[0] = static_cast<char32_t>(cp);
         std::string u8 = utf32ToUtf8(single);
-        VELOKEY_REQUIRE(isStrictRfc3629Utf8(u8));
+        VILOKEY_REQUIRE(isStrictRfc3629Utf8(u8));
         std::u32string back = utf8ToUtf32(u8);
-        VELOKEY_REQUIRE(back == single);
+        VILOKEY_REQUIRE(back == single);
         ++tested;
     }
-    VELOKEY_REQUIRE(tested == 1112064u);
+    VILOKEY_REQUIRE(tested == 1112064u);
     std::cout << "  [OK] Exhaustive RFC 3629 UTF-8 <-> UTF-32 round-trip (" << tested
               << " scalar values)\n";
 }
@@ -109,7 +109,7 @@ void testNonModifierPassthroughInvariant() {
             "bcghiklmnpqtuvy BCGHIKLMNPQTUVY 0123456789 !@#$%^&*()-_=+;:',.<>/?";
         for (char ch : non_mod_stream) {
             EditResult res = engine.processChar(ch);
-            VELOKEY_REQUIRE(!res.handled);
+            VILOKEY_REQUIRE(!res.handled);
         }
     }
 
@@ -122,7 +122,7 @@ void testNonModifierPassthroughInvariant() {
             "The quick brown fox jumps over the lazy dog! Pack my box with five dozen liquor jugs.";
         for (char ch : vni_non_mod_stream) {
             EditResult res = engine.processChar(ch);
-            VELOKEY_REQUIRE(!res.handled);
+            VILOKEY_REQUIRE(!res.handled);
         }
     }
     std::cout << "  [OK] Pure non-modifier passthrough invariant (Telex & VNI)\n";
@@ -186,13 +186,13 @@ void testTelexVniCanonicalEquivalence() {
                 std::cerr << "Telex vs VNI mismatch:\n  telex: '" << out_telex
                           << "'\n  vni:   '" << out_vni << "'\n";
             }
-            VELOKEY_REQUIRE(out_telex == out_vni);
+            VILOKEY_REQUIRE(out_telex == out_vni);
             if (modern) {
                 if (out_telex != c.expected) {
                     std::cerr << "Expected mismatch:\n  actual:   '" << out_telex
                               << "'\n  expected: '" << c.expected << "'\n";
                 }
-                VELOKEY_REQUIRE(out_telex == c.expected);
+                VILOKEY_REQUIRE(out_telex == c.expected);
             }
         }
     }
@@ -214,17 +214,17 @@ struct XorShift64 {
 void applyAndVerifyEdit(const EditResult& res, std::u32string& screen, char fallback_ch,
                         bool has_fallback) {
     if (!res.handled) {
-        VELOKEY_REQUIRE(res.delete_count == 0);
-        VELOKEY_REQUIRE(res.commit_text.empty());
-        VELOKEY_REQUIRE(res.deleted_text.empty());
+        VILOKEY_REQUIRE(res.delete_count == 0);
+        VILOKEY_REQUIRE(res.commit_text.empty());
+        VILOKEY_REQUIRE(res.deleted_text.empty());
         if (has_fallback) {
             screen.push_back(static_cast<char32_t>(static_cast<unsigned char>(fallback_ch)));
         }
         return;
     }
 
-    VELOKEY_REQUIRE(res.deleted_text.size() == res.delete_count);
-    VELOKEY_REQUIRE(res.delete_count <= screen.size());
+    VILOKEY_REQUIRE(res.deleted_text.size() == res.delete_count);
+    VILOKEY_REQUIRE(res.delete_count <= screen.size());
     std::u32string actual_suffix = screen.substr(screen.size() - res.delete_count);
     if (actual_suffix != res.deleted_text) {
         std::cerr << "Screen suffix mismatch!\n"
@@ -232,10 +232,10 @@ void applyAndVerifyEdit(const EditResult& res, std::u32string& screen, char fall
                   << "  actual_suffix = '" << utf32ToUtf8(actual_suffix) << "'\n"
                   << "  deleted_text  = '" << utf32ToUtf8(res.deleted_text) << "'\n"
                   << "  commit_text   = '" << res.commit_text << "'\n";
-        VELOKEY_REQUIRE(actual_suffix == res.deleted_text);
+        VILOKEY_REQUIRE(actual_suffix == res.deleted_text);
     }
     screen.resize(screen.size() - res.delete_count);
-    VELOKEY_REQUIRE(isStrictRfc3629Utf8(res.commit_text));
+    VILOKEY_REQUIRE(isStrictRfc3629Utf8(res.commit_text));
     screen.append(utf8ToUtf32(res.commit_text));
 }
 
@@ -317,13 +317,13 @@ void testTwoMillionDifferentialScreenOperations() {
 
             // Bounded O(1) buffer invariant
             const auto& cur_w = engine.currentWordUtf32();
-            VELOKEY_REQUIRE(cur_w.size() <= 64);
-            VELOKEY_REQUIRE(engine.currentRawAscii().size() <= 160);
+            VILOKEY_REQUIRE(cur_w.size() <= 64);
+            VILOKEY_REQUIRE(engine.currentRawAscii().size() <= 160);
 
             // Active word screen suffix invariant: if engine tracks a non-empty word, it MUST match screen suffix!
             if (!cur_w.empty()) {
-                VELOKEY_REQUIRE(cur_w.size() <= screen.size());
-                VELOKEY_REQUIRE(screen.substr(screen.size() - cur_w.size()) == cur_w);
+                VILOKEY_REQUIRE(cur_w.size() <= screen.size());
+                VILOKEY_REQUIRE(screen.substr(screen.size() - cur_w.size()) == cur_w);
             }
 
             // Periodically trim screen prefix (far before any tracked state) so vector stays L1-cache hot

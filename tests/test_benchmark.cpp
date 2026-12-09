@@ -6,14 +6,14 @@
 #include <iostream>
 #include <string>
 
-using namespace velokey;
+using namespace vilokey;
 
 int main() {
     VnEngine engine({InputMethod::Telex, true, true, true, true, true, false});
 
     // Realistic 200-character mixed Vietnamese + English + Linux CLI paragraph
     const std::string paragraph =
-        "Chaof muwngf banj ddeens vowis Arch Linux! Booj gox tieengs Vieetj fcitx5-velokey "
+        "Chaof muwngf banj ddeens vowis Arch Linux! Booj gox tieengs Vieetj fcitx5-vilokey "
         "hoatj ddoongj muwowtj maf treen Hyprland, Wayland, Chrome, VS Code, kitty vaf "
         "/etc/pacman.conf maays tram nghinf phims mooxis giaay. ";
 

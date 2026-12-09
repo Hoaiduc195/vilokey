@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# End-to-end automated verification for velokey-sim, velokey-ctl, and velokey-doctor
+# End-to-end automated verification for vilokey-sim, vilokey-ctl, and vilokey-doctor
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-SIM_BIN="${1:-${REPO_ROOT}/build/velokey-sim}"
+SIM_BIN="${1:-${REPO_ROOT}/build/vilokey-sim}"
 SIM_BIN="$(cd "$(dirname "${SIM_BIN}")" && pwd)/$(basename "${SIM_BIN}")"
 WORK_ROOT="${2:-${REPO_ROOT}/build/cli_test_sandbox}"
 
-CTL_SH="${REPO_ROOT}/scripts/velokey-ctl.sh"
-DOC_SH="${REPO_ROOT}/scripts/velokey-doctor.sh"
+CTL_SH="${REPO_ROOT}/scripts/vilokey-ctl.sh"
+DOC_SH="${REPO_ROOT}/scripts/vilokey-doctor.sh"
 
 checks=0
 assert_eq() {
@@ -40,9 +40,9 @@ mkdir -p "${WORK_ROOT}/bin" "${WORK_ROOT}/xdg" "${WORK_ROOT}/prefix/lib/fcitx5" 
          "${WORK_ROOT}/prefix/share/fcitx5/addon" "${WORK_ROOT}/prefix/share/fcitx5/inputmethod" \
          "${WORK_ROOT}/prefix/share/icons/hicolor/scalable/apps"
 
-ln -sf "${SIM_BIN}" "${WORK_ROOT}/bin/velokey-sim"
+ln -sf "${SIM_BIN}" "${WORK_ROOT}/bin/vilokey-sim"
 
-# 1. Verify velokey-sim CLI flags & stdin mode
+# 1. Verify vilokey-sim CLI flags & stdin mode
 assert_eq "$("${SIM_BIN}" "Chaof Arch Linux!")" "Chào Arch Linux!" "sim telex basic"
 assert_eq "$("${SIM_BIN}" --vni "Tie6ng1 Vie6t5")" "Tiếng Việt" "sim vni basic"
 assert_eq "$("${SIM_BIN}" "hoas")" "hoá" "sim modern tone default"
@@ -51,9 +51,9 @@ assert_eq "$("${SIM_BIN}" --quick "fari jas was FAIR JAS WAS")" "phải giá qu�
 assert_eq "$("${SIM_BIN}" --allow-zfwj "zaayj vui zer")" "zậy vui zẻ" "sim allow-zfwj"
 assert_eq "$("${SIM_BIN}" --macro "vn:Việt Nam" --macro "ko:không" "vn VN ko Ko KO!")" \
           "Việt Nam VIỆT NAM không Không KHÔNG!" "sim inline smart-case macro"
-assert_eq "$("${SIM_BIN}" --macro-file "${REPO_ROOT}/data/velokey-macros.sample.txt" "tphcm hn.")" \
+assert_eq "$("${SIM_BIN}" --macro-file "${REPO_ROOT}/data/vilokey-macros.sample.txt" "tphcm hn.")" \
           "Thành phố Hồ Chí Minh Hà Nội." "sim sample macro file on boundary"
-assert_eq "$("${SIM_BIN}" --macro-file "${REPO_ROOT}/data/velokey-macros.sample.txt" "hn")" \
+assert_eq "$("${SIM_BIN}" --macro-file "${REPO_ROOT}/data/vilokey-macros.sample.txt" "hn")" \
           "hn" "sim macro does not expand before word boundary"
 assert_eq "$(printf 'DDawks Lawks' | "${SIM_BIN}")" "Đắk Lắk" "sim stdin mode"
 assert_eq "$(printf 'Sài Gofn' | "${SIM_BIN}")" "Sài Gòn" "sim stdin UTF-8 passthrough"
@@ -64,7 +64,7 @@ printf '\xEF\xBB\xBF; DO NOT DELETE THIS LINE***\r\nbtw:by the way\r\nurl=https:
 assert_eq "$("${SIM_BIN}" --macro-file "${UKMACRO_FIXTURE}" "btw BTW url ")" \
           "by the way BY THE WAY https://archlinux.org " "sim windows BOM+CRLF ukmacro"
 
-# 2. Verify velokey-ctl without running fcitx5 (OFF state)
+# 2. Verify vilokey-ctl without running fcitx5 (OFF state)
 export XDG_CONFIG_HOME="${WORK_ROOT}/xdg"
 EMPTY_PATH="/usr/bin:/bin"
 
@@ -76,7 +76,7 @@ assert_eq "$(PATH="${WORK_ROOT}/bin:${EMPTY_PATH}" bash "${CTL_SH}" method toggl
 
 # Mock fcitx5-remote to verify VN / EN / toggle / waybar JSON states
 MOCK_STATE_FILE="${WORK_ROOT}/mock_im_state"
-printf 'velokey' > "${MOCK_STATE_FILE}"
+printf 'vilokey' > "${MOCK_STATE_FILE}"
 cat > "${WORK_ROOT}/bin/fcitx5-remote" <<EOF
 #!/usr/bin/env bash
 if [[ "\${1:-}" == "-n" ]]; then
@@ -93,7 +93,7 @@ assert_eq "$(bash "${CTL_SH}" status)" "VN" "ctl status VN"
 waybar_vn="$(bash "${CTL_SH}" waybar)"
 assert_contains "${waybar_vn}" '"text":"VN"' "waybar VN text"
 assert_contains "${waybar_vn}" '"class":"vn"' "waybar VN class"
-assert_contains "${waybar_vn}" 'VeloKey - VNI' "waybar VN tooltip method"
+assert_contains "${waybar_vn}" 'ViloKey - VNI' "waybar VN tooltip method"
 
 bash "${CTL_SH}" toggle
 assert_eq "$(bash "${CTL_SH}" status)" "EN" "ctl toggle VN->EN"
@@ -111,7 +111,7 @@ printf '' > "${MOCK_STATE_FILE}"
 assert_eq "$(bash "${CTL_SH}" status)" "OFF" "ctl status OFF"
 assert_contains "$(bash "${CTL_SH}" waybar)" '"class":"off"' "waybar OFF class"
 
-# 3. Verify velokey-ctl macro management & backup/restore round-trip
+# 3. Verify vilokey-ctl macro management & backup/restore round-trip
 bash "${CTL_SH}" macro add "khtn" "Khoa học Tự nhiên" >/dev/null
 bash "${CTL_SH}" macro add "dhqg" "Đại học Quốc gia" >/dev/null
 macro_list="$(bash "${CTL_SH}" macro list)"
@@ -131,17 +131,17 @@ macro_list_imported="$(bash "${CTL_SH}" macro list)"
 assert_contains "${macro_list_imported}" "btw:by the way" "ctl macro import btw"
 assert_contains "${macro_list_imported}" "url=https://archlinux.org" "ctl macro import url"
 
-# Verify velokey-sim can consume the velokey-ctl managed macro file directly
-assert_eq "$("${SIM_BIN}" --macro-file "${XDG_CONFIG_HOME}/fcitx5/velokey-macros.txt" "dhqg btw!")" \
-          "Đại học Quốc gia by the way!" "ctl macro file consumed by velokey-sim"
+# Verify vilokey-sim can consume the vilokey-ctl managed macro file directly
+assert_eq "$("${SIM_BIN}" --macro-file "${XDG_CONFIG_HOME}/fcitx5/vilokey-macros.txt" "dhqg btw!")" \
+          "Đại học Quốc gia by the way!" "ctl macro file consumed by vilokey-sim"
 
 bash "${CTL_SH}" macro disable >/dev/null
-assert_contains "$(cat "${XDG_CONFIG_HOME}/fcitx5/conf/velokey.conf")" "EnableMacro=False" "ctl macro disable"
+assert_contains "$(cat "${XDG_CONFIG_HOME}/fcitx5/conf/vilokey.conf")" "EnableMacro=False" "ctl macro disable"
 bash "${CTL_SH}" macro enable >/dev/null
-assert_contains "$(cat "${XDG_CONFIG_HOME}/fcitx5/conf/velokey.conf")" "EnableMacro=True" "ctl macro enable"
+assert_contains "$(cat "${XDG_CONFIG_HOME}/fcitx5/conf/vilokey.conf")" "EnableMacro=True" "ctl macro enable"
 
 # Backup & restore round-trip
-BACKUP_TAR="${WORK_ROOT}/velokey-backup.tar.gz"
+BACKUP_TAR="${WORK_ROOT}/vilokey-backup.tar.gz"
 bash "${CTL_SH}" backup "${BACKUP_TAR}" >/dev/null
 rm -rf "${XDG_CONFIG_HOME}/fcitx5"
 if [[ -d "${XDG_CONFIG_HOME}/fcitx5" ]]; then
@@ -152,33 +152,33 @@ bash "${CTL_SH}" restore "${BACKUP_TAR}" >/dev/null
 assert_eq "$(bash "${CTL_SH}" method status)" "VNI" "ctl restore method VNI"
 assert_contains "$(bash "${CTL_SH}" macro list)" "dhqg:Đại học Quốc gia" "ctl restore macros"
 
-# Verify velokey-ctl sim passthrough
+# Verify vilokey-ctl sim passthrough
 assert_eq "$(bash "${CTL_SH}" sim "Xin chaof!")" "Xin chào!" "ctl sim passthrough"
 
-# 4. Verify velokey-doctor against staged prefix & macro validation
+# 4. Verify vilokey-doctor against staged prefix & macro validation
 cat > "${WORK_ROOT}/bin/fcitx5" <<'EOF'
 #!/usr/bin/env bash
 echo "5.1.25"
 EOF
 chmod +x "${WORK_ROOT}/bin/fcitx5"
 
-touch "${WORK_ROOT}/prefix/lib/fcitx5/libvelokey.so" \
-      "${WORK_ROOT}/prefix/share/fcitx5/addon/velokey.conf" \
-      "${WORK_ROOT}/prefix/share/fcitx5/inputmethod/velokey.conf" \
-      "${WORK_ROOT}/prefix/share/icons/hicolor/scalable/apps/fcitx-velokey.svg" \
-      "${WORK_ROOT}/prefix/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-velokey.svg" \
-      "${WORK_ROOT}/prefix/share/icons/hicolor/scalable/apps/fcitx-velokey-en.svg" \
-      "${WORK_ROOT}/prefix/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-velokey-en.svg"
+touch "${WORK_ROOT}/prefix/lib/fcitx5/libvilokey.so" \
+      "${WORK_ROOT}/prefix/share/fcitx5/addon/vilokey.conf" \
+      "${WORK_ROOT}/prefix/share/fcitx5/inputmethod/vilokey.conf" \
+      "${WORK_ROOT}/prefix/share/icons/hicolor/scalable/apps/fcitx-vilokey.svg" \
+      "${WORK_ROOT}/prefix/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-vilokey.svg" \
+      "${WORK_ROOT}/prefix/share/icons/hicolor/scalable/apps/fcitx-vilokey-en.svg" \
+      "${WORK_ROOT}/prefix/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-vilokey-en.svg"
 
-printf '[Groups/0/Items/1]\nName=velokey\n' > "${XDG_CONFIG_HOME}/fcitx5/profile"
+printf '[Groups/0/Items/1]\nName=vilokey\n' > "${XDG_CONFIG_HOME}/fcitx5/profile"
 
-doc_out="$(VELOKEY_PREFIX="${WORK_ROOT}/prefix" XMODIFIERS="@im=fcitx" XDG_SESSION_TYPE="wayland" bash "${DOC_SH}")"
+doc_out="$(VILOKEY_PREFIX="${WORK_ROOT}/prefix" XMODIFIERS="@im=fcitx" XDG_SESSION_TYPE="wayland" bash "${DOC_SH}")"
 assert_contains "${doc_out}" "0 lỗi." "doctor clean exit 0"
 assert_contains "${doc_out}" "Hợp lệ" "doctor valid macro report"
 
 # Inject malformed macro line and verify doctor warns with line number
-printf 'invalid_macro_without_delimiter\n' >> "${XDG_CONFIG_HOME}/fcitx5/velokey-macros.txt"
-doc_warn_out="$(VELOKEY_PREFIX="${WORK_ROOT}/prefix" bash "${DOC_SH}")"
+printf 'invalid_macro_without_delimiter\n' >> "${XDG_CONFIG_HOME}/fcitx5/vilokey-macros.txt"
+doc_warn_out="$(VILOKEY_PREFIX="${WORK_ROOT}/prefix" bash "${DOC_SH}")"
 assert_contains "${doc_warn_out}" "có dòng sai cú pháp" "doctor malformed macro warning"
 
 rm -rf "${WORK_ROOT}"

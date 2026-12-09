@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup-arch.sh: Cấu hình tự động Fcitx5 + VeloKey giống hệt Windows (UniKey/EVKey) trên Arch Linux
+# setup-arch.sh: Cấu hình tự động Fcitx5 + ViloKey giống hệt Windows (UniKey/EVKey) trên Arch Linux
 set -euo pipefail
 
 HOTKEY_MODE="windows"   # windows (Ctrl+Shift + Alt+Z) | ctrl-shift | alt-z | ctrl-space
@@ -93,10 +93,10 @@ backup_if_exists() {
     fi
 }
 
-# 1. Ghi cấu hình riêng của addon VeloKey (~/.config/fcitx5/conf/velokey.conf)
-backup_if_exists "${FCITX_CONF_DIR}/velokey.conf"
-cat > "${FCITX_CONF_DIR}/velokey.conf" <<EOF
-# VeloKey (Windows-like Vietnamese Input Method)
+# 1. Ghi cấu hình riêng của addon ViloKey (~/.config/fcitx5/conf/vilokey.conf)
+backup_if_exists "${FCITX_CONF_DIR}/vilokey.conf"
+cat > "${FCITX_CONF_DIR}/vilokey.conf" <<EOF
+# ViloKey (Windows-like Vietnamese Input Method)
 InputMethod=${INPUT_METHOD}
 ModernTone=${MODERN_TONE}
 FreeToneMarking=True
@@ -107,9 +107,9 @@ BracketShortcut=False
 OutputMode=Auto
 BackspaceDelayMs=0
 EOF
-echo "[+] Đã cấu hình VeloKey (${INPUT_METHOD}, ModernTone=${MODERN_TONE})"
+echo "[+] Đã cấu hình ViloKey (${INPUT_METHOD}, ModernTone=${MODERN_TONE})"
 
-# 2. Ghi danh sách bộ gõ (~/.config/fcitx5/profile): English (US) + VeloKey
+# 2. Ghi danh sách bộ gõ (~/.config/fcitx5/profile): English (US) + ViloKey
 backup_if_exists "${FCITX_DIR}/profile"
 cat > "${FCITX_DIR}/profile" <<'EOF'
 [Groups/0]
@@ -118,7 +118,7 @@ Name=Default
 # Layout
 Default Layout=us
 # Default Input Method
-DefaultIM=velokey
+DefaultIM=vilokey
 
 [Groups/0/Items/0]
 # Name
@@ -128,14 +128,14 @@ Layout=
 
 [Groups/0/Items/1]
 # Name
-Name=velokey
+Name=vilokey
 # Layout
 Layout=
 
 [GroupOrder]
 0=Default
 EOF
-echo "[+] Đã kích hoạt bộ gõ English (US) + Tiếng Việt (VeloKey) trong ${FCITX_DIR}/profile"
+echo "[+] Đã kích hoạt bộ gõ English (US) + Tiếng Việt (ViloKey) trong ${FCITX_DIR}/profile"
 
 # 3. Ghi cấu hình phím tắt chuyển bộ gõ kiểu Windows (~/.config/fcitx5/config)
 backup_if_exists "${FCITX_DIR}/config"
@@ -162,7 +162,7 @@ esac
 
 cat > "${FCITX_DIR}/config" <<EOF
 [Hotkey]
-# Phím tắt xoay vòng giữa English (US) và Tiếng Việt (VeloKey) giống Windows
+# Phím tắt xoay vòng giữa English (US) và Tiếng Việt (ViloKey) giống Windows
 EnumerateWithTriggerKeys=True
 EnumerateSkipFirst=False
 ModifierOnlyKeyTimeout=250
@@ -209,7 +209,7 @@ append_line_if_missing() {
 
 if [[ "${WRITE_ENV}" == "true" ]]; then
     # 4a. systemd environment.d (chuẩn cho Wayland / KDE Plasma / GNOME / Hyprland / Sway trên Arch)
-    ENV_D_FILE="${CONFIG_HOME}/environment.d/fcitx5-velokey.conf"
+    ENV_D_FILE="${CONFIG_HOME}/environment.d/fcitx5-vilokey.conf"
     mkdir -p "$(dirname "${ENV_D_FILE}")"
     cat > "${ENV_D_FILE}" <<'EOF'
 XMODIFIERS=@im=fcitx
@@ -244,7 +244,7 @@ EOF
     # 4d. Tự thêm exec-once = fcitx5 -d vào Hyprland nếu đang dùng Hyprland và chưa có
     HYPR_CONF="${CONFIG_HOME}/hypr/hyprland.conf"
     if [[ -f "${HYPR_CONF}" ]] && ! grep -qE 'exec(-once)?\s*=\s*fcitx5' "${HYPR_CONF}"; then
-        printf "\n# Bộ gõ tiếng Việt kiểu Windows (fcitx5-velokey)\nexec-once = fcitx5 -d\n" >> "${HYPR_CONF}"
+        printf "\n# Bộ gõ tiếng Việt kiểu Windows (fcitx5-vilokey)\nexec-once = fcitx5 -d\n" >> "${HYPR_CONF}"
         echo "[+] Đã thêm 'exec-once = fcitx5 -d' vào ${HYPR_CONF}"
     fi
 fi
@@ -264,13 +264,13 @@ fi
 cat <<EOF
 
 ====================================================================
-  HOÀN TẤT CẤU HÌNH FCITX5-VELOKEY (GIỐNG HỆT WINDOWS TRÊN ARCH LINUX)
+  HOÀN TẤT CẤU HÌNH FCITX5-VILOKEY (GIỐNG HỆT WINDOWS TRÊN ARCH LINUX)
 ====================================================================
   - Kiểu gõ         : ${INPUT_METHOD} (Không gạch chân / No-Preedit)
   - Phím tắt đổi gõ : ${HOTKEY_MODE} (Mặc định: Ctrl+Shift hoặc Alt+Z)
   - Tự sửa tiếng Anh: BẬT (gõ arch, bash, windows, book, user... tự giữ nguyên)
-  - Điều khiển CLI  : velokey-ctl {status|toggle|vn|en|waybar}
-  - Tự chẩn đoán    : velokey-doctor
+  - Điều khiển CLI  : vilokey-ctl {status|toggle|vn|en|waybar}
+  - Tự chẩn đoán    : vilokey-doctor
 
   Lưu ý trên KDE Plasma 6 (Wayland):
     Vào System Settings -> Keyboard -> Virtual Keyboard -> chọn "Fcitx 5".
